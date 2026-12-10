@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="theme-color" content="#d9660f">
+<title>こまちエディタ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#fbfaf8;--fg:#1f1f22;--bar:#efede9;--bd:#d6d2cb;--ac:#d9660f;--acfg:#fff;--mut:#6f6d75;--tab:#e3e0da;--dan:#c0392b}
+:root[data-theme=dark]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}
+@media (prefers-color-scheme:dark){:root[data-theme=auto]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;overflow:hidden}
+.bar{display:flex;gap:4px;align-items:center;padding:6px 8px;background:var(--bar);border-bottom:1px solid var(--bd);overflow-x:auto;flex:none}
+button{font:inherit;color:var(--fg)}
+.bar button{flex:none;min-height:36px;min-width:36px;padding:0 10px;border:1px solid var(--bd);background:var(--bg);border-radius:6px;cursor:pointer}
+.bar button:disabled{opacity:.35;cursor:default}
+.bar .sp{flex:1}
+#tabs{display:flex;overflow-x:auto;background:var(--bar);border-bottom:1px solid var(--bd);flex:none;scrollbar-width:thin}
+.tab{flex:none;display:flex;align-items:center;max-width:200px;height:36px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
+.tab.on{background:var(--bg);box-shadow:inset 0 2px 0 var(--ac)}
+.tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab.dirty .nm::before{content:"● ";color:var(--ac)}
+.tab .x{border:0;background:none;color:var(--mut);width:30px;height:30px;font-size:16px;border-radius:4px;cursor:pointer}
+.tab .x:hover{background:var(--bd)}
+.addt{flex:none;border:0;background:none;padding:0 14px;font-size:18px;cursor:pointer}
+main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
+#scr{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain;background:var(--bg)}
+#row{display:flex;align-items:flex-start;width:100%;min-height:100%}
+#row.nowrap{width:max-content;min-width:100%}
+#gut{flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
+#gut[hidden]{display:none}
+#gut div{position:absolute;left:8px;right:8px;text-align:right;white-space:nowrap}
+#gut div.cur{color:var(--ac);font-weight:700}
+#mir{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;margin:0;padding:12px 14px;box-sizing:border-box;tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar button svg{display:block}
+.bar button.on{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
+#sMode.on{background:var(--ac);color:var(--acfg);font-weight:700}
+#ed{flex:1 1 auto;min-width:0;display:block;overflow:hidden;border:0;outline:0;resize:none;margin:0;padding:12px 14px;background:var(--bg);color:var(--fg);tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}
+#ed.nowrap{flex:none;white-space:pre;overflow-wrap:normal}
+#mir.pre{white-space:pre;overflow-wrap:normal;width:auto!important}
+footer{display:flex;gap:9px;align-items:center;padding:5px 8px;scrollbar-width:none;font-size:12px;color:var(--mut);background:var(--bar);border-top:1px solid var(--bd);white-space:nowrap;overflow-x:auto;flex:none;font-variant-numeric:tabular-nums}
+footer b{color:var(--fg);font-weight:600;margin:0 2px}
+footer::-webkit-scrollbar{display:none}
+#sChars{cursor:pointer}
+#sMode{margin-left:auto;margin-right:-4px;padding:1px 4px;border-radius:4px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:var(--bg);border:1px solid var(--bd);border-radius:10px;max-width:440px;width:100%;max-height:88dvh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.mbox h2{font-size:16px;margin:0 0 10px}
+.mbox p{margin:0 0 10px;line-height:1.6}
+#mF{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+#mF.col{flex-direction:column;align-items:stretch}
+#mF button{min-height:40px;padding:0 16px;border:1px solid var(--bd);background:var(--bar);border-radius:6px;cursor:pointer}
+#mF button.pri{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
+#mF button.dan{color:var(--dan)}
+.inp,.set select,.set input[type=text]{width:100%;font-size:16px;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+.set label{display:block;margin:0 0 12px}
+.set label>span{display:block;margin-bottom:4px;font-size:13px;color:var(--mut)}
+.set input[type=range]{width:100%;accent-color:var(--ac)}
+.set .ck{display:flex;gap:8px;align-items:center}
+.set .ck input{width:20px;height:20px;accent-color:var(--ac)}
+.note{font-size:12px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+#toast.show{opacity:.95}
+#toast.err{background:var(--dan);color:#fff}
+@media (max-width:380px){.bar{gap:3px;padding:6px 5px}.bar button{padding:0 7px}footer{font-size:11px;gap:7px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <button id="bNew" title="新規タブ">＋新規</button>
+  <button id="bOpen" title="開く (Ctrl+O)">開く</button>
+  <button id="bSave" title="保存 (Ctrl+S)">保存</button>
+  <button id="bUndo" title="元に戻す (Ctrl+Z)">↶</button>
+  <button id="bRedo" title="やり直す (Ctrl+Y)">↷</button>
+  <button id="bView" title="閲覧モード" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></button>
+  <span class="sp"></span>
+  <button id="bMenu" title="メニュー">⋯</button>
+  <button id="bSet" title="設定">⚙</button>
+</header>
+<nav id="tabs"></nav>
+<main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
+<footer>
+  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sMode"></span><span id="sSave"></span>
+</footer>
+<input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
+<div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><h2 id="mT"></h2><div id="mB"></div><div id="mF"></div></div></div>
+<div id="toast"></div>
+
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const ed=$('ed');
+const P='kte_';
+const LS={
+  get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:1,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false};
+const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;
+let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
+const FSA=!inFrame&&'showSaveFilePicker' in window;
+const FT=[{description:'テキストファイル',accept:{'text/plain':['.txt','.md','.csv','.log','.json','.ini','.xml','.html','.css','.js']}}];
+//const FT_SAVE=[{description:'テキスト (.txt)',accept:{'text/plain':['.txt']}},{description:'その他のテキスト',accept:{'text/markdown':['.md'],'text/csv':['.csv'],'application/json':['.json'],'text/html':['.html'],'text/css':['.css'],'text/javascript':['.js'],'application/octet-stream':['.log','.ini','.xml']}}];
+const MIME={txt:'text/plain',md:'text/markdown',csv:'text/csv',json:'application/json',html:'text/html',css:'text/css',js:'text/javascript',log:'text/plain',ini:'text/plain',xml:'text/xml'};
+function saveTypes(n){const e=(n.match(/\.([A-Za-z0-9]{1,8})$/)||[])[1];const x=e&&MIME[e.toLowerCase()]?e.toLowerCase():'txt';return[{description:'テキスト (.'+x+')',accept:{[MIME[x]]:['.'+x]}}]}
+const withExt=n=>/\.[A-Za-z0-9]{1,8}$/.test(n)?n:n+'.txt';
+
+/* ---- IndexedDB（PCで上書き保存先を覚えておく） ---- */
+const IDB={db:null,
+  open(){return new Promise(r=>{try{const q=indexedDB.open('kte',1);q.onupgradeneeded=()=>q.result.createObjectStore('h');q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
+  put(k,v){try{this.db&&this.db.transaction('h','readwrite').objectStore('h').put(v,k)}catch(e){}},
+  del(k){try{this.db&&this.db.transaction('h','readwrite').objectStore('h').delete(k)}catch(e){}},
+  get(k){return new Promise(r=>{try{if(!this.db)return r(null);const q=this.db.transaction('h').objectStore('h').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}})}
+};
+
+/* ---- 共通 ---- */
+let tt;
+function toast(m,k){const e=$('toast');e.textContent=m;e.className='show'+(k?' '+k:'');clearTimeout(tt);tt=setTimeout(()=>e.className='',2800)}
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function nl(s){let n=0,i=-1;while((i=s.indexOf('\n',i+1))!==-1)n++;return n}
+function cpl(s){const m=s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g);return s.length-(m?m.length:0)}
+function cnt(s){if(S.count==='nonl')s=s.replace(/\n/g,'');else if(S.count==='nows')s=s.replace(/\s/g,'');return cpl(s)}
+const CM={all:'',nonl:'改行除く ',nows:'空白除く '};
+
+/* ---- モーダル ---- */
+let mClose=null;
+function modal(title,body,btns,col){
+  return new Promise(res=>{
+    const m=$('modal'),mb=$('mB'),mf=$('mF');
+    $('mT').textContent=title;mb.textContent='';mf.textContent='';mf.className=col?'col':'';
+    if(typeof body==='string'){const p=document.createElement('p');p.textContent=body;mb.appendChild(p)}else if(body)mb.appendChild(body);
+    mClose=i=>{m.hidden=true;mClose=null;res(i)};
+    btns.forEach((b,i)=>{const e=document.createElement('button');e.textContent=b.l;if(b.c)e.className=b.c;e.onclick=()=>mClose(i);mf.appendChild(e)});
+    m.onclick=e=>{if(e.target===m&&mClose)mClose(-1)};
+    m.hidden=false;
+    const f=mb.querySelector('input[type=text]');if(f)setTimeout(()=>{f.focus();f.select()},50);
+  });
+}
+
+/* ---- タブ ---- */
+let tabs=[],cur=null;
+const pend=new Set();let pendSince=0;
+function untitled(){let n=1;while(tabs.some(t=>t.name==='無題'+n+'.txt'))n++;return '無題'+n+'.txt'}
+function makeTab(o){
+  const c=o.content||'';
+  const t={id:o.id||uid(),name:o.name||untitled(),content:c,saved:o.saved!=null?o.saved:c,
+    eol:o.eol||S.eol,savedEol:o.savedEol||o.eol||S.eol,handle:o.handle||null,sel:[0,0],scroll:0,tmpAt:null,_d:false};
+  t.hist={st:[{v:c,s:0,e:0}],i:0,grp:false,last:0};
+  return t;
+}
+const dirty=t=>t.content!==t.saved||t.eol!==t.savedEol;
+function persistWS(){
+  const ok=LS.set(P+'ws',{active:cur&&cur.id,tabs:tabs.map(t=>({id:t.id,name:t.name,saved:t.saved,eol:t.eol,savedEol:t.savedEol}))});
+  if(!ok)toast('端末の保存容量が足りません','err');
+}
+function markPend(t){if(!pend.size)pendSince=Date.now();pend.add(t.id)}
+function addTab(t){tabs.push(t);activate(t)}
+function activate(t){
+  if(cur&&cur!==t&&tabs.includes(cur)){cur.sel=[ed.selectionStart,ed.selectionEnd];cur.scroll=scr.scrollTop}
+  cur=t;ed.value=t.content;
+  try{ed.setSelectionRange(t.sel[0],t.sel[1])}catch(e){}
+  t._d=dirty(t);
+  renderTabs();updUR();status();persistWS();measure();scr.scrollTop=t.scroll;renderGut(true);
+}
+function renderTabs(){
+  const n=$('tabs');n.textContent='';
+  for(const t of tabs){
+    const b=document.createElement('div');
+    b.className='tab'+(t===cur?' on':'')+(dirty(t)?' dirty':'');
+    const s=document.createElement('span');s.className='nm';s.textContent=t.name;b.appendChild(s);
+    const x=document.createElement('button');x.className='x';x.textContent='×';x.title='閉じる';
+    x.onclick=e=>{e.stopPropagation();closeTab(t)};b.appendChild(x);
+    b.onclick=()=>{if(t!==cur)activate(t)};
+    b.ondblclick=()=>renameTab(t);
+    n.appendChild(b);
+  }
+  const a=document.createElement('button');a.className='addt';a.textContent='＋';a.title='新規タブ';a.onclick=()=>addTab(makeTab({}));n.appendChild(a);
+  const on=n.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+  document.title=(cur&&dirty(cur)?'● ':'')+(cur?cur.name+' - ':'')+'こまちエディタ';
+}
+function refreshDirty(){const d=dirty(cur);if(d!==cur._d){cur._d=d;renderTabs()}}
+async function renameTab(t){
+  const inp=document.createElement('input');inp.type='text';inp.className='inp';inp.value=t.name;
+  inp.onkeydown=e=>{if(e.key==='Enter'&&mClose){e.preventDefault();mClose(1)}};
+  const r=await modal('名前の変更',inp,[{l:'キャンセル'},{l:'変更',c:'pri'}]);
+  const v=inp.value.trim();
+  if(r===1&&v){t.name=withExt(v);persistWS();renderTabs()}
+}
+async function closeTab(t){
+  if(dirty(t)){
+    const r=await modal('閉じる前に',`「${t.name}」には保存していない変更があります。`,[{l:'キャンセル'},{l:'破棄して閉じる',c:'dan'},{l:'保存して閉じる',c:'pri'}]);
+    if(r<=0)return;
+    if(r===2){if(t!==cur)activate(t);if(!await save(t))return}
+  }
+  LS.del(P+'tmp_'+t.id);IDB.del(t.id);pend.delete(t.id);
+  const i=tabs.indexOf(t);tabs.splice(i,1);
+  if(!tabs.length)tabs.push(makeTab({}));
+  if(cur===t){cur=null;activate(tabs[Math.min(i,tabs.length-1)])}else{persistWS();renderTabs()}
+}
+
+/* ---- Undo / Redo（回数は設定で20〜100） ---- */
+function trimH(h){
+  const max=S.undo+1;let cut=h.st.length-max;if(cut<=0)return;
+  const c1=Math.min(cut,h.i);h.st.splice(0,c1);h.i-=c1;
+  const rest=h.st.length-max;if(rest>0)h.st.splice(h.st.length-rest,rest);
+}
+function record(){
+  const h=cur.hist,now=Date.now(),sn={v:ed.value,s:ed.selectionStart,e:ed.selectionEnd};
+  if(h.st[h.i].v===sn.v){h.st[h.i].s=sn.s;h.st[h.i].e=sn.e;return}
+  if(h.grp&&now-h.last<1000)h.st[h.i]=sn;
+  else{h.st.length=h.i+1;h.st.push(sn);h.i++;trimH(h)}
+  h.grp=true;h.last=now;updUR();
+}
+function applyState(s){
+  ed.value=s.v;cur.content=s.v;
+  try{ed.setSelectionRange(s.s,s.e)}catch(e){}
+  markPend(cur);refreshDirty();updUR();schedStatus();measure();scrollToCaret();
+}
+function undo(){if(S.view)return;const h=cur.hist;if(h.i>0){h.i--;h.grp=false;applyState(h.st[h.i])}}
+function redo(){if(S.view)return;const h=cur.hist;if(h.i<h.st.length-1){h.i++;h.grp=false;applyState(h.st[h.i])}}
+function updUR(){
+  const h=cur.hist;
+  $('bUndo').disabled=S.view||h.i===0;$('bRedo').disabled=S.view||h.i>=h.st.length-1;
+  $('bUndo').title=`元に戻す (Ctrl+Z)　あと${h.i}回`;
+}
+
+/* ---- 入力 ---- */
+let composing=false;
+ed.addEventListener('beforeinput',e=>{
+  if(e.inputType==='historyUndo'){e.preventDefault();undo()}
+  else if(e.inputType==='historyRedo'){e.preventDefault();redo()}
+});
+ed.addEventListener('input',e=>{
+  cur.content=ed.value;markPend(cur);
+  if(!e.isComposing&&!composing){
+    const brk=/^(insertFromPaste|deleteByCut|insertFromDrop|insertLineBreak|insertParagraph)$/.test(e.inputType||'');
+    if(brk)cur.hist.grp=false;
+    record();
+    if(brk)cur.hist.grp=false;
+  }
+  refreshDirty();schedStatus();schedMeasure();
+});
+ed.addEventListener('compositionstart',()=>{composing=true});
+ed.addEventListener('compositionend',()=>{composing=false;if(S.view)return;cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure()});
+function insertText(s){if(S.view)return;
+  ed.setRangeText(s,ed.selectionStart,ed.selectionEnd,'end');
+  cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure();
+}
+ed.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&S.tabKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey){e.preventDefault();insertText('\t')}
+});
+document.addEventListener('keydown',e=>{
+  if(!$('modal').hidden){if(e.key==='Escape'&&mClose)mClose(-1);return}
+  const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(!c)return;
+  if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
+  else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
+  else if(k==='s'){e.preventDefault();save(cur,e.shiftKey)}
+  else if(k==='o'){e.preventDefault();openFile()}
+});
+
+/* ---- ステータスバー ---- */
+let stq=0;
+function schedStatus(){if(!stq)stq=requestAnimationFrame(()=>{stq=0;status()})}
+document.addEventListener('selectionchange',()=>{if(document.activeElement===ed)schedStatus()});
+function status(){
+  const v=ed.value,a=ed.selectionStart,b=ed.selectionEnd;
+  const p=ed.selectionDirection==='backward'?a:b;
+  const pre=v.slice(0,p),ls=pre.lastIndexOf('\n')+1;
+  const cl=nl(pre);if(cl!==curLine){curLine=cl;renderGut(true)}
+  const sm=$('sMode');sm.textContent=S.view?'閲覧モード：オン':'閲覧モード：オフ';sm.classList.toggle('on',S.view);
+  $('sPos').innerHTML=`<b>${(nl(pre)+1).toLocaleString()}</b>行<b>${(cpl(pre.slice(ls))+1).toLocaleString()}</b>桁`;
+  $('sLines').innerHTML=`全<b>${(nl(v)+1).toLocaleString()}</b>行`;
+  let c=`${CM[S.count]}<b>${cnt(v).toLocaleString()}</b>字`;
+  if(a!==b)c+=`（選択 ${cnt(v.slice(a,b)).toLocaleString()}）`;
+  $('sChars').innerHTML=c;
+  $('sEol').textContent=cur.eol==='crlf'?'CRLF':'LF';
+  $('sSave').textContent=!dirty(cur)?'保存済み':cur.tmpAt?'一時保存 '+hm(cur.tmpAt):'未保存';
+}
+$('sChars').onclick=()=>{const o=['all','nonl','nows'];S.count=o[(o.indexOf(S.count)+1)%3];LS.set(P+'settings',S);status();toast('文字数：'+({all:'すべて数える',nonl:'改行を除く',nows:'空白・改行を除く'})[S.count])};
+
+/* ---- 一時ファイル（自動保存） ---- */
+function flushTemp(){
+  if(!pend.size)return;
+  const now=Date.now();
+  for(const id of pend){
+    const t=tabs.find(x=>x.id===id);if(!t)continue;
+    if(dirty(t)){if(LS.set(P+'tmp_'+id,{c:t.content,eol:t.eol,at:now}))t.tmpAt=now;else toast('一時保存に失敗しました（容量不足）','err')}
+    else{LS.del(P+'tmp_'+id);t.tmpAt=null}
+  }
+  pend.clear();schedStatus();
+}
+setInterval(()=>{if(S.autoMin>0&&pend.size&&Date.now()-pendSince>=S.autoMin*60000)flushTemp()},1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&S.autoMin>0)flushTemp()});
+window.addEventListener('pagehide',()=>{if(S.autoMin>0)flushTemp()});
+window.addEventListener('beforeunload',e=>{
+  if(S.autoMin>0){flushTemp();return}
+  if(tabs.some(dirty)){e.preventDefault();e.returnValue=''}
+});
+
+/* ---- 開く ---- */
+async function openFile(){
+  if(!inFrame&&window.showOpenFilePicker){
+    try{const hs=await showOpenFilePicker({multiple:true,types:FT});for(const h of hs)await loadFile(await h.getFile(),h);return}
+    catch(e){if(e.name==='AbortError')return}
+  }
+  $('fi').click();
+}
+$('fi').onchange=async()=>{for(const f of $('fi').files)await loadFile(f,null);$('fi').value=''};
+async function loadFile(f,h){
+  const buf=await f.arrayBuffer();let text,sj=false;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}
+  catch(e){try{text=new TextDecoder('shift_jis').decode(buf);sj=true}catch(e2){text=new TextDecoder().decode(buf)}}
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  const eol=/\r\n/.test(text)?'crlf':'lf';
+  text=text.replace(/\r\n?/g,'\n');
+  const t=makeTab({name:f.name,content:text,saved:text,eol,savedEol:eol,handle:h});
+  if(h)IDB.put(t.id,h);
+  if(cur&&!cur.content&&!cur.saved&&!cur.handle){
+    const old=cur;tabs[tabs.indexOf(old)]=t;LS.del(P+'tmp_'+old.id);pend.delete(old.id);cur=null;activate(t);
+  }else addTab(t);
+  if(sj)toast('Shift_JISとして読み込みました（保存はUTF-8）');
+}
+
+/* ---- 保存 ---- */
+function outText(t){return t.eol==='crlf'?t.content.replace(/\n/g,'\r\n'):t.content}
+async function writeH(h,data){
+  if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'){
+    if((await h.requestPermission({mode:'readwrite'}))!=='granted')throw new Error('perm');
+  }
+  const w=await h.createWritable();await w.write(data);await w.close();
+}
+function done(t,msg){
+  t.saved=t.content;t.savedEol=t.eol;t.tmpAt=null;t._d=false;
+  LS.del(P+'tmp_'+t.id);pend.delete(t.id);
+  persistWS();renderTabs();status();toast(msg||'保存しました');return true;
+}
+async function _save(t=cur,as=false){
+  if(t===cur)t.content=ed.value;
+  const data=outText(t);
+  if(FSA){
+    if(t.handle&&!as){try{await writeH(t.handle,data);return done(t)}catch(e){console.warn(e)}}
+    try{
+      const h=await showSaveFilePicker({suggestedName:withExt(t.name),types:saveTypes(withExt(t.name))});
+      await writeH(h,data);t.handle=h;t.name=h.name;IDB.put(t.id,h);return done(t);
+    }catch(e){if(e.name==='AbortError')return false;console.warn(e)}
+  }
+  return _exportFile(t,data);
+}
+/* 保存の前後で表示位置を保つ（ダイアログから戻ったときにカーソル位置へ飛ばないように） */
+function holdScroll(){
+  const st=scr.scrollTop,sl=scr.scrollLeft,fix=()=>{scr.scrollTop=st;scr.scrollLeft=sl;schedGut()};
+  const onF=()=>{fix();requestAnimationFrame(fix)};ed.addEventListener('focus',onF);
+  return()=>{fix();requestAnimationFrame(fix);setTimeout(()=>{fix();ed.removeEventListener('focus',onF)},500)};
+}
+async function save(t=cur,as=false){const r=holdScroll();try{return await _save(t,as)}finally{r()}}
+async function exportFile(t,data){const r=holdScroll();try{return await _exportFile(t,data)}finally{r()}}
+function download(file){
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+async function _exportFile(t,data){
+  if(t===cur)t.content=ed.value;
+  if(data==null)data=outText(t);
+  t.name=withExt(t.name);const file=new File([data],t.name,{type:'text/plain'});
+  let canS=false;try{canS=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+  const r=await modal('保存先を選ぶ',
+    canS?'Googleドライブへ保存するときは「共有」→「ドライブ」を選んでください。':'ファイルとしてダウンロードします。',
+    canS?[{l:'キャンセル'},{l:'ダウンロード'},{l:'共有',c:'pri'}]:[{l:'キャンセル'},{l:'ダウンロード',c:'pri'}]);
+  if(r<=0)return false;
+  if(canS&&r===2){
+    try{await navigator.share({files:[file],title:t.name});return done(t,'共有しました')}
+    catch(e){if(e.name!=='AbortError')toast('共有できませんでした','err');return false}
+  }
+  download(file);return done(t,'ダウンロードしました');
+}
+
+/* ---- メニュー・設定 ---- */
+async function menu(){
+  const items=[
+    ['別名で保存',()=>save(cur,true)],
+    ['ダウンロード／共有で書き出す',()=>exportFile(cur)],
+    ['タブの名前を変更',()=>renameTab(cur)],
+    ['このタブを閉じる',()=>closeTab(cur)],
+    ['すべての一時ファイルを今すぐ保存',()=>{tabs.forEach(markPend);flushTemp();toast('一時保存しました')}]
+  ];
+  const r=await modal('メニュー',null,[...items.map(i=>({l:i[0]})),{l:'閉じる'}],true);
+  if(r>=0&&r<items.length)items[r][1]();
+}
+const FAM={
+  sans:'system-ui,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans JP","Noto Sans CJK JP",sans-serif',
+  serif:'"Yu Mincho","YuMincho","Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP",serif',
+  mono:'"BIZ UDGothic","MS Gothic",Consolas,"Noto Sans Mono CJK JP","Droid Sans Mono",monospace'
+};
+function apply(){
+  let ff=FAM[S.font]||FAM.sans;
+  const cf=(S.customFont||'').replace(/["'\\;{}]/g,'').trim();
+  if(S.font==='custom'&&cf)ff=`"${cf}",`+FAM.sans;
+  ed.style.fontFamily=ff;ed.style.fontSize=S.size+'px';ed.style.lineHeight=S.lh;
+  ed.classList.toggle('nowrap',!S.wrap);$('row').classList.toggle('nowrap',!S.wrap);ed.wrap=S.wrap?'soft':'off';
+  for(const k of ['fontFamily','fontSize','lineHeight'])mir.style[k]=ed.style[k];
+  gut.hidden=!S.gutter;gut.style.fontSize=Math.max(10,Math.round(S.size*0.7))+'px';
+  setView(S.view,true);
+  document.documentElement.dataset.theme=S.theme;
+  tabs.forEach(t=>trimH(t.hist));
+  if(cur){updUR();status();measure()}
+}
+function settings(){
+  const d=document.createElement('div');d.className='set';
+  const opt=(v,o)=>o.map(([k,l])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${l}</option>`).join('');
+  d.innerHTML=`
+<label><span>フォント</span><select id="sF">${opt(S.font,[['sans','ゴシック'],['serif','明朝'],['mono','等幅'],['custom','フォント名を指定']])}</select></label>
+<label id="lFc"><span>フォント名（端末に入っているもの）</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label>
+<label><span>文字の大きさ：<b id="vSz"></b></span><input type="range" id="sSz" min="10" max="40" step="1" value="${S.size}"></label>
+<label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
+<label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す（行数には数えない）</label>
+<label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
+<label><span>一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'しない'],[1,'1分ごと'],[3,'3分ごと'],[5,'5分ごと'],[10,'10分ごと']])}</select></label>
+<label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
+<label><span>このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF（Windows向け）']])}</select></label>
+<label><span>新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF（Windows向け）']])}</select></label>
+<label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
+<label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
+<label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>
+<p class="note">一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。アプリを閉じたり別のアプリに切り替えたときにも一時保存します。設定もこの端末のブラウザに保存されます。ブラウザのデータを消すと一時ファイルも消えます。</p>`;
+  const g=id=>d.querySelector('#'+id);
+  g('sFc').value=S.customFont||'';
+  const vals=()=>{g('vSz').textContent=g('sSz').value+'px';g('vLh').textContent=(+g('sLh').value).toFixed(1);g('vUn').textContent=g('sUn').value+'回';g('lFc').style.display=g('sF').value==='custom'?'':'none'};
+  const read=()=>{
+    S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
+    S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
+    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;
+    if(cur.eol!==g('sTe').value){cur.eol=g('sTe').value;markPend(cur);persistWS();refreshDirty()}
+    vals();LS.set(P+'settings',S);apply();
+  };
+  d.addEventListener('input',read);d.addEventListener('change',read);
+  vals();
+  modal('設定',d,[{l:'閉じる',c:'pri'}]);
+}
+
+/* ---- 閲覧モード ---- */
+function setView(on,quiet){
+  S.view=!!on;if(!quiet)LS.set(P+'settings',S);
+  ed.readOnly=S.view;
+  if(S.view)ed.setAttribute('inputmode','none');else ed.removeAttribute('inputmode');
+  const b=$('bView');b.classList.toggle('on',S.view);b.setAttribute('aria-pressed',S.view);
+  b.title=S.view?'閲覧モード：オン':'閲覧モード';
+  if(!quiet&&document.activeElement===ed){ed.blur();ed.focus({preventScroll:true})}
+  if(cur){updUR();schedStatus()}
+}
+
+/* ---- 行番号（折り返しは数えない）と高さ合わせ ----
+   入力欄は中身の高さまで伸ばし、外側の #scr だけをスクロールさせる。
+   行番号も同じ箱の中にあるので、スクロールが完全に一緒に動く。 */
+const gut=$('gut'),mir=$('mir'),scr=$('scr');
+let tops=null,lhPx=20,padT=12,nLines=1,curLine=0,gq=0,mt=0,rFrom=-1,rTo=-1;
+let gutKey='';
+function setGutWidth(d){
+  const k=d+'|'+gut.style.fontSize+'|'+S.gutter;if(k===gutKey)return;gutKey=k;
+  const sp=document.createElement('span');sp.style.cssText='position:absolute;visibility:hidden;white-space:nowrap';sp.textContent='0'.repeat(d);
+  gut.appendChild(sp);const w=sp.getBoundingClientRect().width;sp.remove();
+  if(!w){gutKey='';return}
+  gut.style.width=(w+16+1)+'px';
+}
+function measure(){
+  clearTimeout(mt);
+  const lines=ed.value.split('\n');nLines=lines.length;
+  const cs=getComputedStyle(ed);
+  lhPx=parseFloat(cs.lineHeight)||S.size*S.lh;padT=parseFloat(cs.paddingTop)||0;
+  const padB=parseFloat(cs.paddingBottom)||0;
+  setGutWidth(Math.max(3,String(nLines).length));
+  const avail=scr.clientWidth-(S.gutter?gut.offsetWidth:0);
+  const f=document.createDocumentFragment();
+  for(const l of lines){const d=document.createElement('div');d.textContent=l||'​';f.appendChild(d)}
+  mir.textContent='';mir.classList.toggle('pre',!S.wrap);
+  let H;
+  if(S.wrap){
+    ed.style.width='';mir.style.width=ed.getBoundingClientRect().width+'px';mir.appendChild(f);
+    const ch=mir.children;tops=new Array(ch.length);
+    for(let i=0;i<ch.length;i++)tops[i]=ch[i].offsetTop;
+    H=mir.offsetHeight;
+  }else{
+    tops=null;mir.appendChild(f);
+    ed.style.width=Math.max(avail,mir.offsetWidth+4)+'px';
+    H=padT+padB+nLines*lhPx;
+  }
+  mir.textContent='';
+  ed.style.height=Math.max(H+2,scr.clientHeight)+'px';
+  grow();
+  renderGut(true);
+}
+/* 入力した瞬間に足りない分だけ伸ばす（縮めるのは measure で） */
+function grow(){
+  if(ed.scrollHeight>ed.clientHeight)ed.style.height=ed.scrollHeight+'px';
+  if(!S.wrap&&ed.scrollWidth>ed.clientWidth)ed.style.width=ed.scrollWidth+'px';
+  if(ed.scrollTop)ed.scrollTop=0;
+  if(ed.scrollLeft)ed.scrollLeft=0;
+}
+ed.addEventListener('scroll',()=>{if(ed.scrollTop||ed.scrollLeft){const st=ed.scrollTop;grow();if(st)scr.scrollTop+=st}});
+function schedMeasure(){
+  grow();
+  if(!S.wrap){nLines=nl(ed.value)+1;renderGut(true)}
+  clearTimeout(mt);mt=setTimeout(measure,80);
+}
+function schedGut(){if(!gq)gq=requestAnimationFrame(()=>{gq=0;renderGut()})}
+function renderGut(force){
+  if(!S.gutter)return;
+  const st=scr.scrollTop,h=scr.clientHeight;
+  if(!force&&st>=rFrom&&st+h<=rTo)return;
+  const top=i=>tops?tops[i]:padT+i*lhPx,n=tops?tops.length:nLines;
+  const a=Math.max(0,st-h*2),z=st+h*3;rFrom=a;rTo=z;
+  let lo=0,hi=n-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=a)lo=m;else hi=m-1}
+  let html='';
+  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div${i===curLine?' class="cur"':''} style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
+  gut.innerHTML=html;
+}
+function scrollToCaret(){
+  const line=nl(ed.value.slice(0,ed.selectionEnd)),y=tops?tops[line]:padT+line*lhPx;
+  if(y==null)return;
+  const st=scr.scrollTop,h=scr.clientHeight;
+  if(y<st||y+lhPx>st+h)scr.scrollTop=Math.max(0,y-h/3);
+}
+scr.addEventListener('scroll',schedGut,{passive:true});
+const ro=new ResizeObserver(()=>{clearTimeout(mt);mt=setTimeout(measure,80)});ro.observe(scr);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>measure());
+
+/* ---- ツールバー ---- */
+document.querySelectorAll('.bar button').forEach(b=>b.addEventListener('pointerdown',e=>{if(document.activeElement===ed)e.preventDefault()}));
+$('bNew').onclick=()=>addTab(makeTab({}));
+$('bOpen').onclick=openFile;
+$('bSave').onclick=()=>save(cur);
+$('bUndo').onclick=undo;
+$('bRedo').onclick=redo;
+$('bMenu').onclick=menu;
+$('bSet').onclick=settings;
+$('bView').onclick=()=>{setView(!S.view);toast(S.view?'閲覧モード：オン':'閲覧モード：オフ')};
+
+/* ---- 起動：前回のタブと一時ファイルを復元 ---- */
+(async()=>{
+  await IDB.open();
+  const ws=LS.get(P+'ws',null);let rest=0;
+  if(ws&&Array.isArray(ws.tabs)){
+    for(const m of ws.tabs){
+      const tmp=LS.get(P+'tmp_'+m.id,null);
+      const t=makeTab({id:m.id,name:m.name,saved:m.saved||'',content:tmp?tmp.c:(m.saved||''),eol:tmp&&tmp.eol?tmp.eol:m.eol,savedEol:m.savedEol||m.eol});
+      if(tmp){t.tmpAt=tmp.at;rest++}
+      t.handle=await IDB.get(m.id);
+      tabs.push(t);
+    }
+  }
+  try{
+    const ids=new Set(tabs.map(t=>t.id)),rm=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P+'tmp_')&&!ids.has(k.slice(P.length+4)))rm.push(k)}
+    rm.forEach(k=>LS.del(k));
+  }catch(e){}
+  if(!tabs.length)tabs.push(makeTab({}));
+  apply();
+  activate(tabs.find(t=>ws&&t.id===ws.active)||tabs[0]);
+  if(rest)toast(`一時ファイルから${rest}件の未保存の変更を復元しました`);
+})();
+}
+</script>
+<script>
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e))});
+}
+</script>
+</body>
+</html>

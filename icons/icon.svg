@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 96 96">
+  <!-- 背景 -->
+  <rect x="0" y="0" width="96" height="96" rx="22" fill="#d9660f"/>
+  <!-- 耳（外側の白） -->
+  <polygon points="29,34 37,16 45,34" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="51,34 59,16 67,34" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+  <!-- 耳（内側） -->
+  <polygon points="33,32 37,23 41,32" fill="#f3c6a0" stroke="#f3c6a0" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="55,32 59,23 63,32" fill="#f3c6a0" stroke="#f3c6a0" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 紙 -->
+  <rect x="25.5" y="29.5" width="45" height="51" rx="5.5" fill="#ffffff"/>
+  <!-- 耳と紙のつなぎ目を丸める（耳と紙に少し重ねて、すき間の線が出ないようにしてある） -->
+  <path d="M45.874 28.586 Q46.282 29.500 47.282 29.500 L47.282 30.800 L44.600 30.800 L44.600 28.586 Z" fill="#ffffff"/>
+  <path d="M50.126 28.586 Q49.718 29.500 48.718 29.500 L48.718 30.800 L51.400 30.800 L51.400 28.586 Z" fill="#ffffff"/>
+  <path d="M27.311 30.414 Q26.905 31.328 26.309 32.129 L27.600 32.600 L28.600 30.414 Z" fill="#ffffff"/>
+  <path d="M68.689 30.414 Q69.095 31.328 69.691 32.129 L68.400 32.600 L67.400 30.414 Z" fill="#ffffff"/>
+  <!-- 耳の内側（薄いオレンジ）の付け根の角を少し丸める -->
+  <path d="M32.713 28.952 Q32.469 29.500 33.069 29.500 L33.069 30.300 L31.869 30.300 L32.013 28.952 Z" fill="#ffffff"/>
+  <path d="M54.713 28.952 Q54.469 29.500 55.069 29.500 L55.069 30.300 L53.869 30.300 L54.013 28.952 Z" fill="#ffffff"/>
+  <path d="M41.287 28.952 Q41.531 29.500 40.931 29.500 L40.931 30.300 L42.131 30.300 L41.987 28.952 Z" fill="#ffffff"/>
+  <path d="M63.287 28.952 Q63.531 29.500 62.931 29.500 L62.931 30.300 L64.131 30.300 L63.987 28.952 Z" fill="#ffffff"/>
+  <!-- 紙の線 -->
+  <line x1="34" y1="46" x2="62" y2="46" stroke="#d9660f" stroke-width="3" stroke-linecap="round"/>
+  <line x1="34" y1="56" x2="62" y2="56" stroke="#d9660f" stroke-width="3" stroke-linecap="round"/>
+  <line x1="34" y1="66" x2="52" y2="66" stroke="#d9660f" stroke-width="3" stroke-linecap="round"/>
+</svg>
