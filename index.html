@@ -56,12 +56,18 @@ footer::-webkit-scrollbar{display:none}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
 #modal[hidden]{display:none}
 .mbox{background:var(--bg);border:1px solid var(--bd);border-radius:10px;max-width:440px;width:100%;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-.mh{flex:none;display:flex;align-items:center;gap:8px;padding:10px 8px 8px 18px;border-bottom:1px solid var(--bd)}
-.mbox h2{flex:1;font-size:16px;margin:0}
-#mX{flex:none;width:36px;height:36px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--mut);display:flex;align-items:center;justify-content:center}
+.mh{flex:none;position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:2px 6px 2px 18px;border-bottom:1px solid var(--bd)}
+.mbox h2{flex:1;display:flex;align-items:center;gap:4px;font-size:16px;margin:0}
+#mX{flex:none;width:34px;height:34px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--mut);display:flex;align-items:center;justify-content:center}
 #mX:hover{background:var(--bar);color:var(--fg)}
 #mB{flex:1;min-height:0;overflow:auto;padding:14px 18px 4px}
 #mB:empty{display:none}
+.mbox h2,.set label>span{position:relative}
+.hp{position:static;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:-4px 0;border:0;background:none;color:var(--mut);cursor:pointer;padding:0;border-radius:50%;vertical-align:middle}
+.hp:hover,.hp.open{color:var(--ac)}
+.hp .tip{display:none;position:absolute;top:100%;left:0;margin-top:4px;width:max-content;max-width:100%;padding:8px 10px;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.6;font-weight:400;border-radius:6px;z-index:30;white-space:normal;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+@media (hover:hover){.hp:hover .tip{display:block}}
+.hp.open .tip{display:block}
 .mbox p{margin:0 0 10px;line-height:1.6}
 #mF{flex:none;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px 16px}
 #mF:empty{display:none}
@@ -125,8 +131,8 @@ const LS={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:1,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto'};
-const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto'};
+const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
 const FT=[{description:'テキストファイル',accept:{'text/plain':['.txt','.md','.csv','.log','.json','.ini','.xml','.html','.css','.js']}}];
@@ -156,17 +162,25 @@ const CM={all:'',nonl:'改行除く ',nows:'空白除く '};
 
 /* ---- モーダル ---- */
 let mClose=null,fontFamilies=[];
-function modal(title,body,btns,col){
+const HELP_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.85.85c0 1.7-2.45 2.3-2.45 3.6"/><path d="M12 17h.01"/></svg>';
+function helpBtn(text){
+  const b=document.createElement('button');b.type='button';b.className='hp';b.setAttribute('aria-label','説明');b.innerHTML=HELP_ICON;
+  const t=document.createElement('span');t.className='tip';t.setAttribute('role','tooltip');t.textContent=text;b.appendChild(t);
+  b.onclick=e=>{e.preventDefault();e.stopPropagation();const on=!b.classList.contains('open');document.querySelectorAll('.hp.open').forEach(x=>x.classList.remove('open'));b.classList.toggle('open',on)};
+  return b;
+}
+document.addEventListener('click',()=>document.querySelectorAll('.hp.open').forEach(x=>x.classList.remove('open')));
+function modal(title,body,btns,col,help){
   return new Promise(res=>{
     const m=$('modal'),mb=$('mB'),mf=$('mF');
-    $('mT').textContent=title;mb.textContent='';mf.textContent='';mf.className=col?'col':'';
+    $('mT').textContent=title;if(help)$('mT').appendChild(helpBtn(help));mb.textContent='';mf.textContent='';mf.className=col?'col':'';
     if(typeof body==='string'){const p=document.createElement('p');p.textContent=body;mb.appendChild(p)}else if(body)mb.appendChild(body);
     mClose=i=>{m.hidden=true;mClose=null;res(i)};
     btns.forEach((b,i)=>{const e=document.createElement('button');e.textContent=b.l;if(b.c)e.className=b.c;e.onclick=()=>mClose(i);mf.appendChild(e)});
     m.onclick=e=>{if(e.target===m&&mClose)mClose(-1)};
     $('mX').onclick=()=>{if(mClose)mClose(-1)};
     m.hidden=false;
-    const f=mb.querySelector('input[type=text]');if(f)setTimeout(()=>{f.focus();f.select()},50);
+    if(body instanceof HTMLInputElement)setTimeout(()=>{body.focus();body.select()},50);
   });
 }
 
@@ -465,21 +479,20 @@ function settings(){
   const opt=(v,o)=>o.map(([k,l])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${l}</option>`).join('');
   d.innerHTML=`
 <label><span>フォント</span><select id="sF">${opt(S.font,[['sans','ゴシック'],['serif','明朝'],['mono','等幅'],['custom','フォント名を指定']])}</select></label>
-<div id="lFc" class="lfc"><label><span>フォント名（端末に入っているもの）</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label><div id="fRow"${"queryLocalFonts" in window?"":" hidden"}><select id="sFl"><option value="">一覧から選ぶ…</option></select><button type="button" id="bFl" class="sb">一覧を読み込む</button></div></div>
+<div id="lFc" class="lfc"><label><span>フォント名</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label><div id="fRow"${"queryLocalFonts" in window?"":" hidden"}><select id="sFl"><option value="">一覧から選ぶ…</option></select><button type="button" id="bFl" class="sb">一覧を読み込む</button></div></div>
 <label><span>文字の大きさ：<b id="vSz"></b></span><input type="range" id="sSz" min="10" max="40" step="1" value="${S.size}"></label>
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
 <label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
-<label><span>一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'しない'],[1,'1分ごと'],[3,'3分ごと'],[5,'5分ごと'],[10,'10分ごと']])}</select></label>
+<label><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></label>
 <label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
-<label><span>このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF（Windows向け）']])}</select></label>
-<label><span>新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF（Windows向け）']])}</select></label>
+<label><span>このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF']])}</select></label>
+<label><span>新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></label>
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
 <label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['orange','オレンジ'],['soft','淡いオレンジ'],['purple','淡い紫']])}</select></label>
-<label><span>ボタンの大きさ</span><select id="sBt">${opt(S.btn,[['auto','自動（PCは小さめ）'],['large','大きめ'],['small','小さめ']])}</select></label>
-<label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>
-<p class="note">一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。アプリを閉じたり別のアプリに切り替えたときにも一時保存します。設定もこの端末のブラウザに保存されます。ブラウザのデータを消すと一時ファイルも消えます。</p>`;
+<label><span>ボタンの大きさ</span><select id="sBt">${opt(S.btn,[['auto','自動'],['large','大きめ'],['small','小さめ']])}</select></label>
+<label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>`;
   const g=id=>d.querySelector('#'+id);
   g('sFc').value=S.customFont||'';
   const vals=()=>{g('vSz').textContent=g('sSz').value+'px';g('vLh').textContent=(+g('sLh').value).toFixed(1);g('vUn').textContent=g('sUn').value+'回';g('lFc').style.display=g('sF').value==='custom'?'':'none'};
@@ -500,7 +513,8 @@ function settings(){
   };
   fl.onchange=()=>{if(fl.value){g('sFc').value=fl.value;read()}};
   vals();
-  modal('設定',d,[]);
+  g('lAu').appendChild(helpBtn('一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。ブラウザのデータを消すと一時ファイルも削除されます。'));
+  modal('設定',d,[],false,'設定はブラウザごとに保存されます。');
 }
 
 /* ---- 閲覧モード ---- */
