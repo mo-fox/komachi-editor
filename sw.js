@@ -1,6 +1,6 @@
 /* こまちエディタ：オフラインでも起動できるようにするための仕組み
-   ファイルを更新したら VERSION の数字を1つ上げる */
-const VERSION = 'v6';
+   ファイルを更新したら VERSION を更新日-その日の何回目か（例 2026-12-11.2）にする */
+const VERSION = '2026-12-11.1';
 const CACHE = 'komachi-editor-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg'];
