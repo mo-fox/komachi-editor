@@ -37,7 +37,7 @@ main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
 #scr{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain;background:var(--bg)}
 #row{display:flex;align-items:flex-start;width:100%;min-height:100%}
 #row.nowrap{width:max-content;min-width:100%}
-#gut{cursor:pointer;flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
+#gut{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
 #gut[hidden]{display:none}
 #gut div{position:absolute;left:8px;right:8px;text-align:right;white-space:nowrap}
 #gut div.cur{color:var(--ac);font-weight:700}
@@ -128,7 +128,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-11.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-11.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -637,11 +637,16 @@ gut.addEventListener('pointermove',e=>{
   if(ln!==gDrag.b){gDrag.b=ln;selectLines(gDrag.a,ln)}
   if(!gDrag.raf)gDrag.raf=requestAnimationFrame(dragTick);
 });
+let gTap=null;
 gut.addEventListener('pointerup',e=>{
-  if(gDrag&&gDrag.touch&&Math.hypot(e.clientX-gDrag.x,e.clientY-gDrag.y)<10)selectLines(gDrag.a,gDrag.a);
+  if(gDrag&&gDrag.touch&&Math.hypot(e.clientX-gDrag.x,e.clientY-gDrag.y)<10)gTap=gDrag.a;
   if(gDrag&&gDrag.raf)cancelAnimationFrame(gDrag.raf);
   gDrag=null;
 });
+/* タップのあとに来るマウス互換イベントで入力欄のフォーカスが外れないようにする */
+gut.addEventListener('mousedown',e=>e.preventDefault());
+gut.addEventListener('click',()=>{if(gTap!=null){const t=gTap;gTap=null;selectLines(t,t)}});
+gut.addEventListener('contextmenu',e=>e.preventDefault());
 gut.addEventListener('pointercancel',()=>{if(gDrag&&gDrag.raf)cancelAnimationFrame(gDrag.raf);gDrag=null});
 ed.addEventListener('scroll',()=>{if(ed.scrollTop||ed.scrollLeft){const st=ed.scrollTop;grow();if(st)scr.scrollTop+=st}});
 function schedMeasure(){
