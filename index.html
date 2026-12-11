@@ -62,11 +62,12 @@ footer::-webkit-scrollbar{display:none}
 #mX:hover{background:var(--bar);color:var(--fg)}
 #mB{flex:1;min-height:0;overflow:auto;padding:14px 18px 4px}
 #mB:empty{display:none}
-.mbox h2,.set label>span{position:relative}
-.hp{position:static;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:-4px 0;border:0;background:none;color:var(--mut);cursor:pointer;padding:0;border-radius:50%;vertical-align:middle}
+.mbox h2,.set label>span,.set .fld>span{position:relative}
+.set .fld{margin:0 0 12px}
+.set .fld>span{display:block;margin-bottom:4px;font-size:13px;color:var(--mut)}
+.hp{position:static;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0 0 0 2px;border:0;background:none;color:var(--mut);cursor:pointer;padding:0;border-radius:50%;vertical-align:middle}
 .hp:hover,.hp.open{color:var(--ac)}
-.hp .tip{display:none;position:absolute;top:100%;left:0;margin-top:4px;width:max-content;max-width:100%;padding:8px 10px;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.6;font-weight:400;border-radius:6px;z-index:30;white-space:normal;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-@media (hover:hover){.hp:hover .tip{display:block}}
+.hp .tip{white-space:pre-line;display:none;position:absolute;top:100%;left:0;margin-top:4px;width:max-content;max-width:100%;padding:8px 10px;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.6;font-weight:400;border-radius:6px;z-index:30;text-align:left;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .hp.open .tip{display:block}
 .mbox p{margin:0 0 10px;line-height:1.6}
 #mF{flex:none;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px 16px}
@@ -484,10 +485,10 @@ function settings(){
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
 <label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
-<label><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></label>
+<div class="fld"><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></div>
 <label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
-<label><span>このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF']])}</select></label>
-<label><span>新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></label>
+<div class="fld"><span id="lTe">このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>
+<div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
 <label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['orange','オレンジ'],['soft','淡いオレンジ'],['purple','淡い紫']])}</select></label>
@@ -513,6 +514,9 @@ function settings(){
   };
   fl.onchange=()=>{if(fl.value){g('sFc').value=fl.value;read()}};
   vals();
+  const EOL='LF：Android・Mac・Webの標準。迷ったらこちら。\nCRLF：Windowsの昔からの標準。古いWindowsのソフトで開くと、LFでは全部1行に見えることがあります。';
+  g('lTe').appendChild(helpBtn('いま開いているファイルの改行の種類です。変えて保存すると、ファイル全体の改行が切り替わります。\n'+EOL));
+  g('lEo').appendChild(helpBtn('新しく作るファイルの改行の種類です。開いたファイルは、もとの改行のまま保存されます。\n'+EOL));
   g('lAu').appendChild(helpBtn('一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。ブラウザのデータを消すと一時ファイルも削除されます。'));
   modal('設定',d,[],false,'設定はブラウザごとに保存されます。');
 }
