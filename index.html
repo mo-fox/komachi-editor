@@ -37,7 +37,7 @@ main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
 #scr{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain;background:var(--bg)}
 #row{display:flex;align-items:flex-start;width:100%;min-height:100%}
 #row.nowrap{width:max-content;min-width:100%}
-#gut{flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
+#gut{cursor:pointer;flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
 #gut[hidden]{display:none}
 #gut div{position:absolute;left:8px;right:8px;text-align:right;white-space:nowrap}
 #gut div.cur{color:var(--ac);font-weight:700}
@@ -128,13 +128,13 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-11.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-11.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto'};
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto',dateFmt:'ymd'};
 const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
@@ -292,6 +292,13 @@ ed.addEventListener('input',e=>{
 });
 ed.addEventListener('compositionstart',()=>{composing=true});
 ed.addEventListener('compositionend',()=>{composing=false;if(S.view)return;cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure()});
+/* ---- 日付の入力（F5） ---- */
+function dateText(){
+  const d=new Date(),ymd=d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
+  if(S.dateFmt!=='full')return ymd;
+  return pad(d.getHours())+':'+pad(d.getMinutes())+' '+ymd+' ('+'日月火水木金土'[d.getDay()]+')';
+}
+function insertDate(){if(S.view)return;if(document.activeElement!==ed)ed.focus({preventScroll:true});cur.hist.grp=false;insertText(dateText());cur.hist.grp=false}
 function insertText(s){if(S.view)return;
   ed.setRangeText(s,ed.selectionStart,ed.selectionEnd,'end');
   cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure();
@@ -300,9 +307,11 @@ ed.addEventListener('keydown',e=>{
   if(e.key==='Tab'&&S.tabKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey){e.preventDefault();insertText('\t')}
 });
 document.addEventListener('keydown',e=>{
+  if(e.key==='F5'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey){e.preventDefault();if($('modal').hidden)insertDate();return}
   if(!$('modal').hidden){if(e.key==='Escape'&&mClose)mClose(-1);return}
   const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
   if(!c)return;
+  if(k==='w'&&!e.shiftKey){e.preventDefault();closeTab(cur);return}
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
   else if(k==='s'){e.preventDefault();save(cur,e.shiftKey)}
@@ -452,6 +461,7 @@ async function menu(){
     ['ダウンロード／共有で書き出す',()=>exportFile(cur)],
     ['タブの名前を変更',()=>renameTab(cur)],
     ['このタブを閉じる',()=>closeTab(cur)],
+    ['日付を入力',()=>insertDate()],
     ['すべての一時ファイルを今すぐ保存',()=>{tabs.forEach(markPend);flushTemp();toast('一時保存しました')}]
   ];
   const pr=modal('メニュー',null,items.map(i=>({l:i[0]})),true);
@@ -495,6 +505,7 @@ function settings(){
 <div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
+<label><span>日付の形式（F5）</span><select id="sDf">${opt(S.dateFmt,[['ymd','yyyy/mm/dd'],['full','hh:mm yyyy/mm/dd (曜日)']])}</select></label>
 <label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['orange','オレンジ'],['soft','淡いオレンジ'],['purple','淡い紫']])}</select></label>
 <label><span>ボタンの大きさ</span><select id="sBt">${opt(S.btn,[['auto','自動'],['large','大きめ'],['small','小さめ']])}</select></label>
 <label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>`;
@@ -504,7 +515,7 @@ function settings(){
   const read=()=>{
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
     S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
-    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;
+    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;
     if(cur.eol!==g('sTe').value){cur.eol=g('sTe').value;markPend(cur);persistWS();refreshDirty()}
     vals();LS.set(P+'settings',S);apply();
   };
@@ -583,6 +594,55 @@ function grow(){
   if(ed.scrollTop)ed.scrollTop=0;
   if(ed.scrollLeft)ed.scrollLeft=0;
 }
+/* ---- 行番号のクリック・ドラッグで行を選択 ---- */
+function lineAtY(y){
+  const top=i=>tops?tops[i]:padT+i*lhPx,n=tops?tops.length:nLines;
+  let lo=0,hi=n-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=y)lo=m;else hi=m-1}
+  return lo;
+}
+function lineRange(i){
+  const v=ed.value;let a=0;
+  for(let k=0;k<i;k++){const j=v.indexOf('\n',a);if(j<0)break;a=j+1}
+  const j=v.indexOf('\n',a);
+  return [a,j<0?v.length:j+1];
+}
+function selectLines(a,b){
+  const lo=Math.min(a,b),hi=Math.max(a,b),s0=lineRange(lo)[0],s1=lineRange(hi)[1];
+  if(document.activeElement!==ed)ed.focus({preventScroll:true});
+  ed.setSelectionRange(s0,s1,b<a?'backward':'forward');schedStatus();
+}
+let gDrag=null;
+const gutY=e=>e.clientY-gut.getBoundingClientRect().top;
+gut.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  const ln=lineAtY(gutY(e));
+  if(e.pointerType==='mouse'){
+    e.preventDefault();gDrag={a:ln,b:ln,y:e.clientY,raf:0};
+    gut.setPointerCapture(e.pointerId);
+    if(e.shiftKey){const v=ed.value,cl=nl(v.slice(0,ed.selectionStart));gDrag.a=cl}
+    selectLines(gDrag.a,ln);
+  }else gDrag={touch:true,a:ln,x:e.clientX,y:e.clientY};
+});
+function dragTick(){
+  if(!gDrag||gDrag.touch)return;
+  const r=scr.getBoundingClientRect(),y=gDrag.y;let d=0;
+  if(y<r.top+16)d=-Math.ceil((r.top+16-y)/2);else if(y>r.bottom-16)d=Math.ceil((y-r.bottom+16)/2);
+  if(d){scr.scrollTop+=d;const ln=lineAtY(y-gut.getBoundingClientRect().top);if(ln!==gDrag.b){gDrag.b=ln;selectLines(gDrag.a,ln)}gDrag.raf=requestAnimationFrame(dragTick)}else gDrag.raf=0;
+}
+gut.addEventListener('pointermove',e=>{
+  if(!gDrag||gDrag.touch)return;
+  gDrag.y=e.clientY;
+  const ln=lineAtY(gutY(e));
+  if(ln!==gDrag.b){gDrag.b=ln;selectLines(gDrag.a,ln)}
+  if(!gDrag.raf)gDrag.raf=requestAnimationFrame(dragTick);
+});
+gut.addEventListener('pointerup',e=>{
+  if(gDrag&&gDrag.touch&&Math.hypot(e.clientX-gDrag.x,e.clientY-gDrag.y)<10)selectLines(gDrag.a,gDrag.a);
+  if(gDrag&&gDrag.raf)cancelAnimationFrame(gDrag.raf);
+  gDrag=null;
+});
+gut.addEventListener('pointercancel',()=>{if(gDrag&&gDrag.raf)cancelAnimationFrame(gDrag.raf);gDrag=null});
 ed.addEventListener('scroll',()=>{if(ed.scrollTop||ed.scrollLeft){const st=ed.scrollTop;grow();if(st)scr.scrollTop+=st}});
 function schedMeasure(){
   grow();
