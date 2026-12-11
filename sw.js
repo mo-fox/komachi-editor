@@ -1,6 +1,6 @@
 /* こまちエディタ：オフラインでも起動できるようにするための仕組み
    ファイルを更新したら VERSION の数字を1つ上げる */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'komachi-editor-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg'];

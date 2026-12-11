@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<meta name="theme-color" content="#d9660f">
 <title>こまちエディタ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -13,6 +12,11 @@
 :root{--bg:#fbfaf8;--fg:#1f1f22;--bar:#efede9;--bd:#d6d2cb;--ac:#d9660f;--acfg:#fff;--mut:#6f6d75;--tab:#e3e0da;--dan:#c0392b}
 :root[data-theme=dark]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}
 @media (prefers-color-scheme:dark){:root[data-theme=auto]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}}
+:root[data-accent=soft]{--ac:#c4743c}
+:root[data-accent=purple]{--ac:#8573c2}
+:root[data-accent=soft][data-theme=dark]{--ac:#dca57a}
+:root[data-accent=purple][data-theme=dark]{--ac:#b4a7e3}
+@media (prefers-color-scheme:dark){:root[data-accent=soft][data-theme=auto]{--ac:#dca57a}:root[data-accent=purple][data-theme=auto]{--ac:#b4a7e3}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;overflow:hidden}
@@ -22,11 +26,11 @@ button{font:inherit;color:var(--fg)}
 .bar button:disabled{opacity:.35;cursor:default}
 .bar .sp{flex:1}
 #tabs{display:flex;overflow-x:auto;background:var(--bar);border-bottom:1px solid var(--bd);flex:none;scrollbar-width:thin}
-.tab{flex:none;display:flex;align-items:center;max-width:200px;height:36px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
+.tab{flex:none;display:flex;align-items:center;max-width:200px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
 .tab.on{background:var(--bg);box-shadow:inset 0 2px 0 var(--ac)}
 .tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab.dirty .nm::before{content:"● ";color:var(--ac)}
-.tab .x{border:0;background:none;color:var(--mut);width:30px;height:30px;font-size:16px;border-radius:4px;cursor:pointer}
+.tab .x{border:0;background:none;color:var(--mut);width:28px;height:28px;font-size:16px;border-radius:4px;cursor:pointer}
 .tab .x:hover{background:var(--bd)}
 .addt{flex:none;border:0;background:none;padding:0 14px;font-size:18px;cursor:pointer}
 main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
@@ -51,10 +55,16 @@ footer::-webkit-scrollbar{display:none}
 #sMode{margin-left:auto;margin-right:-4px;padding:1px 4px;border-radius:4px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
 #modal[hidden]{display:none}
-.mbox{background:var(--bg);border:1px solid var(--bd);border-radius:10px;max-width:440px;width:100%;max-height:88dvh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-.mbox h2{font-size:16px;margin:0 0 10px}
+.mbox{background:var(--bg);border:1px solid var(--bd);border-radius:10px;max-width:440px;width:100%;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.mh{flex:none;display:flex;align-items:center;gap:8px;padding:10px 8px 8px 18px;border-bottom:1px solid var(--bd)}
+.mbox h2{flex:1;font-size:16px;margin:0}
+#mX{flex:none;width:36px;height:36px;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--mut);display:flex;align-items:center;justify-content:center}
+#mX:hover{background:var(--bar);color:var(--fg)}
+#mB{flex:1;min-height:0;overflow:auto;padding:14px 18px 4px}
+#mB:empty{display:none}
 .mbox p{margin:0 0 10px;line-height:1.6}
-#mF{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+#mF{flex:none;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px 16px}
+#mF:empty{display:none}
 #mF.col{flex-direction:column;align-items:stretch}
 #mF button{min-height:40px;padding:0 16px;border:1px solid var(--bd);background:var(--bar);border-radius:6px;cursor:pointer}
 #mF button.pri{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
@@ -66,18 +76,28 @@ footer::-webkit-scrollbar{display:none}
 .set .ck{display:flex;gap:8px;align-items:center}
 .set .ck input{width:20px;height:20px;accent-color:var(--ac)}
 .note{font-size:12px;color:var(--mut)}
+.lfc{margin:0 0 12px}.lfc label{margin-bottom:6px}
+#fRow{display:flex;gap:6px}#fRow[hidden]{display:none}#fRow select{flex:1}
+.sb{flex:none;padding:0 12px;border:1px solid var(--bd);background:var(--bar);border-radius:6px;cursor:pointer;min-height:38px}
 #toast{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
 #toast.show{opacity:.95}
 #toast.err{background:var(--dan);color:#fff}
+body.compact .bar{padding:4px 6px;gap:3px}
+body.compact .bar button{min-height:26px;min-width:28px;padding:0 7px;border-radius:5px}
+body.compact .bar button svg{width:16px;height:16px}
+body.compact .tab{height:28px}
+body.compact .tab .x{width:24px;height:24px;font-size:14px}
+body.compact .addt{font-size:16px}
+body.drag main::after{content:"ここにドロップして開く";position:absolute;inset:8px;border:2px dashed var(--ac);border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ac);font-weight:700;font-size:16px;z-index:5;pointer-events:none}
 @media (max-width:380px){.bar{gap:3px;padding:6px 5px}.bar button{padding:0 7px}footer{font-size:11px;gap:7px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="bar">
-  <button id="bNew" title="新規タブ">＋新規</button>
-  <button id="bOpen" title="開く (Ctrl+O)">開く</button>
-  <button id="bSave" title="保存 (Ctrl+S)">保存</button>
+  <button id="bNew" title="新規" aria-label="新規"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 12v6M9 15h6"/></svg></button>
+  <button id="bOpen" title="開く (Ctrl+O)" aria-label="開く"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V6a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v2"/><path d="M3 18l2.6-7.3a1 1 0 0 1 .95-.7H21a1 1 0 0 1 .95 1.3l-2.3 6.9a1 1 0 0 1-.95.8H4a1 1 0 0 1-1-1z"/></svg></button>
+  <button id="bSave" title="保存 (Ctrl+S)" aria-label="保存"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7V3"/><path d="M7 21v-7h10v7"/></svg></button>
   <button id="bUndo" title="元に戻す (Ctrl+Z)">↶</button>
   <button id="bRedo" title="やり直す (Ctrl+Y)">↷</button>
   <button id="bView" title="閲覧モード" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></button>
@@ -91,7 +111,7 @@ footer::-webkit-scrollbar{display:none}
   <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sMode"></span><span id="sSave"></span>
 </footer>
 <input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
-<div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><h2 id="mT"></h2><div id="mB"></div><div id="mF"></div></div></div>
+<div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2 id="mT"></h2><button id="mX" title="閉じる" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mB"></div><div id="mF"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -105,7 +125,7 @@ const LS={
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:1,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false};
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:1,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto'};
 const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
@@ -135,7 +155,7 @@ function cnt(s){if(S.count==='nonl')s=s.replace(/\n/g,'');else if(S.count==='now
 const CM={all:'',nonl:'改行除く ',nows:'空白除く '};
 
 /* ---- モーダル ---- */
-let mClose=null;
+let mClose=null,fontFamilies=[];
 function modal(title,body,btns,col){
   return new Promise(res=>{
     const m=$('modal'),mb=$('mB'),mf=$('mF');
@@ -144,6 +164,7 @@ function modal(title,body,btns,col){
     mClose=i=>{m.hidden=true;mClose=null;res(i)};
     btns.forEach((b,i)=>{const e=document.createElement('button');e.textContent=b.l;if(b.c)e.className=b.c;e.onclick=()=>mClose(i);mf.appendChild(e)});
     m.onclick=e=>{if(e.target===m&&mClose)mClose(-1)};
+    $('mX').onclick=()=>{if(mClose)mClose(-1)};
     m.hidden=false;
     const f=mb.querySelector('input[type=text]');if(f)setTimeout(()=>{f.focus();f.select()},50);
   });
@@ -319,6 +340,26 @@ async function openFile(){
   $('fi').click();
 }
 $('fi').onchange=async()=>{for(const f of $('fi').files)await loadFile(f,null);$('fi').value=''};
+/* ---- ドラッグ＆ドロップで開く ---- */
+let dragN=0;
+const hasFiles=e=>!!(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'));
+document.addEventListener('dragenter',e=>{if(hasFiles(e)){dragN++;document.body.classList.add('drag')}});
+document.addEventListener('dragleave',e=>{if(hasFiles(e)&&--dragN<=0){dragN=0;document.body.classList.remove('drag')}});
+document.addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+document.addEventListener('drop',async e=>{
+  if(!hasFiles(e))return;
+  e.preventDefault();dragN=0;document.body.classList.remove('drag');
+  const got=[...e.dataTransfer.items].filter(i=>i.kind==='file').map(i=>({
+    hp:(FSA&&i.getAsFileSystemHandle)?i.getAsFileSystemHandle().catch(()=>null):Promise.resolve(null),
+    f:i.getAsFile()
+  }));
+  for(const g of got){
+    const h=await g.hp;
+    if(h&&h.kind!=='file')continue;
+    const file=h?await h.getFile():g.f;
+    if(file)await loadFile(file,h);
+  }
+});
 async function loadFile(f,h){
   const buf=await f.arrayBuffer();let text,sj=false;
   try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}
@@ -396,7 +437,7 @@ async function menu(){
     ['このタブを閉じる',()=>closeTab(cur)],
     ['すべての一時ファイルを今すぐ保存',()=>{tabs.forEach(markPend);flushTemp();toast('一時保存しました')}]
   ];
-  const r=await modal('メニュー',null,[...items.map(i=>({l:i[0]})),{l:'閉じる'}],true);
+  const r=await modal('メニュー',null,items.map(i=>({l:i[0]})),true);
   if(r>=0&&r<items.length)items[r][1]();
 }
 const FAM={
@@ -414,6 +455,8 @@ function apply(){
   gut.hidden=!S.gutter;gut.style.fontSize=Math.max(10,Math.round(S.size*0.7))+'px';
   setView(S.view,true);
   document.documentElement.dataset.theme=S.theme;
+  document.documentElement.dataset.accent=S.accent;
+  document.body.classList.toggle('compact',S.btn==='small'||(S.btn==='auto'&&matchMedia('(pointer:fine)').matches));
   tabs.forEach(t=>trimH(t.hist));
   if(cur){updUR();status();measure()}
 }
@@ -422,10 +465,10 @@ function settings(){
   const opt=(v,o)=>o.map(([k,l])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${l}</option>`).join('');
   d.innerHTML=`
 <label><span>フォント</span><select id="sF">${opt(S.font,[['sans','ゴシック'],['serif','明朝'],['mono','等幅'],['custom','フォント名を指定']])}</select></label>
-<label id="lFc"><span>フォント名（端末に入っているもの）</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label>
+<div id="lFc" class="lfc"><label><span>フォント名（端末に入っているもの）</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label><div id="fRow"${"queryLocalFonts" in window?"":" hidden"}><select id="sFl"><option value="">一覧から選ぶ…</option></select><button type="button" id="bFl" class="sb">一覧を読み込む</button></div></div>
 <label><span>文字の大きさ：<b id="vSz"></b></span><input type="range" id="sSz" min="10" max="40" step="1" value="${S.size}"></label>
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
-<label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す（行数には数えない）</label>
+<label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
 <label><span>一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'しない'],[1,'1分ごと'],[3,'3分ごと'],[5,'5分ごと'],[10,'10分ごと']])}</select></label>
 <label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
@@ -433,6 +476,8 @@ function settings(){
 <label><span>新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF（Windows向け）']])}</select></label>
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
+<label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['orange','オレンジ'],['soft','淡いオレンジ'],['purple','淡い紫']])}</select></label>
+<label><span>ボタンの大きさ</span><select id="sBt">${opt(S.btn,[['auto','自動（PCは小さめ）'],['large','大きめ'],['small','小さめ']])}</select></label>
 <label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>
 <p class="note">一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。アプリを閉じたり別のアプリに切り替えたときにも一時保存します。設定もこの端末のブラウザに保存されます。ブラウザのデータを消すと一時ファイルも消えます。</p>`;
   const g=id=>d.querySelector('#'+id);
@@ -441,13 +486,21 @@ function settings(){
   const read=()=>{
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
     S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
-    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;
+    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;
     if(cur.eol!==g('sTe').value){cur.eol=g('sTe').value;markPend(cur);persistWS();refreshDirty()}
     vals();LS.set(P+'settings',S);apply();
   };
-  d.addEventListener('input',read);d.addEventListener('change',read);
+  d.addEventListener('input',e=>{if(e.target.id!=='sFl')read()});d.addEventListener('change',e=>{if(e.target.id!=='sFl')read()});
+  const fl=g('sFl');
+  const fillFonts=()=>{fl.length=1;for(const n of fontFamilies){const o=document.createElement('option');o.value=n;o.textContent=n;fl.appendChild(o)}};
+  if(fontFamilies.length)fillFonts();
+  g('bFl').onclick=async()=>{
+    try{const fs=await window.queryLocalFonts();fontFamilies=[...new Set(fs.map(f=>f.family))].sort((a,b)=>a.localeCompare(b,'ja'));fillFonts();toast(fontFamilies.length+'個のフォントを読み込みました')}
+    catch(e){toast('フォント一覧を読み込めませんでした','err')}
+  };
+  fl.onchange=()=>{if(fl.value){g('sFc').value=fl.value;read()}};
   vals();
-  modal('設定',d,[{l:'閉じる',c:'pri'}]);
+  modal('設定',d,[]);
 }
 
 /* ---- 閲覧モード ---- */
