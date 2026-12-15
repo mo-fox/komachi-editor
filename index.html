@@ -121,7 +121,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 #fbar button.ic{border-color:transparent;background:none;padding:0}
 #fbar button.tg{font-size:13px}
 #fbar button.tg.on{background:color-mix(in srgb,var(--ac) 20%,transparent);border-color:var(--ac);color:var(--ac)}
-#fN{flex:none;min-width:44px;text-align:center;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#fN{flex:none;min-width:56px;text-align:center;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 #fN.bad{color:var(--dan)}
 body.compact #fbar button{min-height:26px;min-width:28px}
 body.compact #fbar input{padding:3px 8px;font-size:14px}
@@ -166,7 +166,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.10'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.11'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -797,8 +797,8 @@ function schedFind(){clearTimeout(fT);fT=setTimeout(runFind,150)}
 function curMatchIdx(){const a=ed.selectionStart,b=ed.selectionEnd;return fMatches.findIndex(m=>m[0]===a&&m[1]===b)}
 function updFindCount(){
   if(findRegex()===false){fN.textContent='式エラー';return}
-  if(!fQ.value){fN.textContent='';return}
-  const i=curMatchIdx();fN.textContent=fMatches.length?(i<0?'-':i+1)+'/'+fMatches.length:'0件';
+  if(!fQ.value){fN.textContent='結果なし';$('fRep').disabled=true;$('fAll').disabled=true;drawHit();return}
+  const i=curMatchIdx();fN.textContent=fMatches.length?(i<0?'-':i+1)+'/'+fMatches.length+' 件':'結果なし';
   const dis=ro();$('fRep').disabled=dis||!fMatches.length;$('fAll').disabled=dis||!fMatches.length;
   drawHit();
 }
