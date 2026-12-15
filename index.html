@@ -37,9 +37,12 @@ main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
 #scr{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain;background:var(--bg)}
 #row{display:flex;align-items:flex-start;width:100%;min-height:100%}
 #row.nowrap{width:max-content;min-width:100%}
-#gut{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
+#gut{cursor:default;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;flex:none;position:sticky;left:0;z-index:1;align-self:stretch;overflow:hidden;background:var(--bar);border-right:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;user-select:none}
 #gut[hidden]{display:none}
 #gut div{position:absolute;left:0;right:0;padding:0 8px 0 11px;text-align:right;white-space:nowrap}
+#gut div.sel{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+:root[data-theme=dark] #gut div.sel{background:color-mix(in srgb,var(--ac) 16%,transparent)}
+@media (prefers-color-scheme:dark){:root[data-theme=auto] #gut div.sel{background:color-mix(in srgb,var(--ac) 16%,transparent)}}
 #gut div.cur{color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent);box-shadow:inset 3px 0 0 var(--ac)}
 :root[data-theme=dark] #gut div.cur{background:color-mix(in srgb,var(--ac) 24%,transparent)}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] #gut div.cur{background:color-mix(in srgb,var(--ac) 24%,transparent)}}
@@ -131,7 +134,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.5'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.6'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -364,9 +367,13 @@ function schedStatus(){if(!stq)stq=requestAnimationFrame(()=>{stq=0;status()})}
 document.addEventListener('selectionchange',()=>{if(document.activeElement===ed)schedStatus()});
 function status(){
   const v=ed.value,a=ed.selectionStart,b=ed.selectionEnd;
-  const p=ed.selectionDirection==='backward'?a:b;
+  /* 選択が次の行の先頭（改行の直後）で終わるときは、その1つ前の行として扱う */
+  const endNl=a!==b&&b>0&&v[b-1]==='\n';
+  let p=ed.selectionDirection==='backward'?a:b;
+  if(p===b&&endNl)p=b-1;
   const pre=v.slice(0,p),ls=pre.lastIndexOf('\n')+1;
-  const cl=nl(pre);if(cl!==curLine){curLine=cl;renderGut(true)}
+  const cl=nl(pre),sa=a===b?-1:nl(v.slice(0,a)),sb=a===b?-1:nl(v.slice(0,endNl?b-1:b));
+  if(cl!==curLine||sa!==selA||sb!==selB){curLine=cl;selA=sa;selB=sb;renderGut(true)}
   const sm=$('sMode');sm.textContent=isSub?'サブウィンドウ：閲覧のみ':S.view?'閲覧モード：オン':'閲覧モード：オフ';sm.classList.toggle('on',ro());
   $('sPos').innerHTML=`<b>${(nl(pre)+1).toLocaleString()}</b>行<b>${(cpl(pre.slice(ls))+1).toLocaleString()}</b>桁`;
   $('sLines').innerHTML=`全<b>${(nl(v)+1).toLocaleString()}</b>行`;
@@ -594,7 +601,7 @@ function setView(on,quiet){
    入力欄は中身の高さまで伸ばし、外側の #scr だけをスクロールさせる。
    行番号も同じ箱の中にあるので、スクロールが完全に一緒に動く。 */
 const gut=$('gut'),mir=$('mir'),scr=$('scr');
-let tops=null,lhPx=20,padT=12,nLines=1,curLine=0,gq=0,mt=0,rFrom=-1,rTo=-1;
+let tops=null,lhPx=20,padT=12,nLines=1,curLine=0,selA=-1,selB=-1,gq=0,mt=0,rFrom=-1,rTo=-1;
 let gutKey='';
 function setGutWidth(d){
   const k=d+'|'+gut.style.fontSize+'|'+S.gutter;if(k===gutKey)return;gutKey=k;
@@ -707,7 +714,7 @@ function renderGut(force){
   let lo=0,hi=n-1;
   while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=a)lo=m;else hi=m-1}
   let html='';
-  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div${i===curLine?' class="cur"':''} style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
+  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div${i===curLine?' class="cur"':i>=selA&&i<=selB?' class="sel"':''} style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
   gut.innerHTML=html;
 }
 function scrollToCaret(){
