@@ -130,7 +130,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -201,7 +201,24 @@ function makeTab(o){
   return t;
 }
 const dirty=t=>t.content!==t.saved||t.eol!==t.savedEol;
+/* ---- 2つ目のウィンドウ対策 ----
+   最初に開いたウィンドウだけが記録（タブ一覧・一時保存）を書く。
+   2つ目以降は「サブウィンドウ」として閲覧専用になり、何も書き込まない。 */
+let isSub=false;
+const ro=()=>S.view||isSub;
+function getMainLock(){
+  if(!navigator.locks)return Promise.resolve(true);
+  return new Promise(res=>{navigator.locks.request('kte-main',{ifAvailable:true},lock=>{if(!lock){res(false);return}res(true);return new Promise(()=>{})})});
+}
+function waitMainLock(){
+  navigator.locks.request('kte-main',async()=>{
+    const r=await modal('メインのウィンドウが閉じられました','このウィンドウで編集できるようにするには、再読み込みしてください。サブウィンドウで開いたファイルは閉じられます。',[{l:'あとで'},{l:'再読み込み',c:'pri'}]);
+    if(r===1)location.reload();
+    return new Promise(()=>{});
+  });
+}
 function persistWS(){
+  if(isSub)return;
   const ok=LS.set(P+'ws',{active:cur&&cur.id,tabs:tabs.map(t=>({id:t.id,name:t.name,saved:t.saved,eol:t.eol,savedEol:t.savedEol}))});
   if(!ok)toast('端末の保存容量が足りません','err');
 }
@@ -244,7 +261,7 @@ async function closeTab(t){
     if(r<=0)return;
     if(r===2){if(t!==cur)activate(t);if(!await save(t))return}
   }
-  LS.del(P+'tmp_'+t.id);IDB.del(t.id);pend.delete(t.id);
+  if(!isSub){LS.del(P+'tmp_'+t.id);IDB.del(t.id)}pend.delete(t.id);
   const i=tabs.indexOf(t);tabs.splice(i,1);
   if(!tabs.length)tabs.push(makeTab({}));
   if(cur===t){cur=null;activate(tabs[Math.min(i,tabs.length-1)])}else{persistWS();renderTabs()}
@@ -268,11 +285,11 @@ function applyState(s){
   try{ed.setSelectionRange(s.s,s.e)}catch(e){}
   markPend(cur);refreshDirty();updUR();schedStatus();measure();scrollToCaret();
 }
-function undo(){if(S.view)return;const h=cur.hist;if(h.i>0){h.i--;h.grp=false;applyState(h.st[h.i])}}
-function redo(){if(S.view)return;const h=cur.hist;if(h.i<h.st.length-1){h.i++;h.grp=false;applyState(h.st[h.i])}}
+function undo(){if(ro())return;const h=cur.hist;if(h.i>0){h.i--;h.grp=false;applyState(h.st[h.i])}}
+function redo(){if(ro())return;const h=cur.hist;if(h.i<h.st.length-1){h.i++;h.grp=false;applyState(h.st[h.i])}}
 function updUR(){
   const h=cur.hist;
-  $('bUndo').disabled=S.view||h.i===0;$('bRedo').disabled=S.view||h.i>=h.st.length-1;
+  $('bUndo').disabled=ro()||h.i===0;$('bRedo').disabled=ro()||h.i>=h.st.length-1;
   $('bUndo').title=`元に戻す (Ctrl+Z)　あと${h.i}回`;
 }
 
@@ -293,15 +310,15 @@ ed.addEventListener('input',e=>{
   refreshDirty();schedStatus();schedMeasure();
 });
 ed.addEventListener('compositionstart',()=>{composing=true});
-ed.addEventListener('compositionend',()=>{composing=false;if(S.view)return;cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure()});
+ed.addEventListener('compositionend',()=>{composing=false;if(ro())return;cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure()});
 /* ---- 日付の入力（F5） ---- */
 function dateText(){
   const d=new Date(),ymd=d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
   if(S.dateFmt!=='full')return ymd;
   return pad(d.getHours())+':'+pad(d.getMinutes())+' '+ymd+' ('+'日月火水木金土'[d.getDay()]+')';
 }
-function insertDate(){if(S.view)return;if(document.activeElement!==ed)ed.focus({preventScroll:true});cur.hist.grp=false;insertText(dateText());cur.hist.grp=false}
-function insertText(s){if(S.view)return;
+function insertDate(){if(ro())return;if(document.activeElement!==ed)ed.focus({preventScroll:true});cur.hist.grp=false;insertText(dateText());cur.hist.grp=false}
+function insertText(s){if(ro())return;
   ed.setRangeText(s,ed.selectionStart,ed.selectionEnd,'end');
   cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure();
 }
@@ -329,7 +346,7 @@ function status(){
   const p=ed.selectionDirection==='backward'?a:b;
   const pre=v.slice(0,p),ls=pre.lastIndexOf('\n')+1;
   const cl=nl(pre);if(cl!==curLine){curLine=cl;renderGut(true)}
-  const sm=$('sMode');sm.textContent=S.view?'閲覧モード：オン':'閲覧モード：オフ';sm.classList.toggle('on',S.view);
+  const sm=$('sMode');sm.textContent=isSub?'サブウィンドウ：閲覧のみ':S.view?'閲覧モード：オン':'閲覧モード：オフ';sm.classList.toggle('on',ro());
   $('sPos').innerHTML=`<b>${(nl(pre)+1).toLocaleString()}</b>行<b>${(cpl(pre.slice(ls))+1).toLocaleString()}</b>桁`;
   $('sLines').innerHTML=`全<b>${(nl(v)+1).toLocaleString()}</b>行`;
   let c=`${CM[S.count]}<b>${cnt(v).toLocaleString()}</b>字`;
@@ -342,6 +359,7 @@ $('sChars').onclick=()=>{const o=['all','nonl','nows'];S.count=o[(o.indexOf(S.co
 
 /* ---- 一時ファイル（自動保存） ---- */
 function flushTemp(){
+  if(isSub){pend.clear();return}
   if(!pend.size)return;
   const now=Date.now();
   for(const id of pend){
@@ -396,9 +414,9 @@ async function loadFile(f,h){
   const eol=/\r\n/.test(text)?'crlf':'lf';
   text=text.replace(/\r\n?/g,'\n');
   const t=makeTab({name:f.name,content:text,saved:text,eol,savedEol:eol,handle:h});
-  if(h)IDB.put(t.id,h);
+  if(h&&!isSub)IDB.put(t.id,h);
   if(cur&&!cur.content&&!cur.saved&&!cur.handle){
-    const old=cur;tabs[tabs.indexOf(old)]=t;LS.del(P+'tmp_'+old.id);pend.delete(old.id);cur=null;activate(t);
+    const old=cur;tabs[tabs.indexOf(old)]=t;if(!isSub)LS.del(P+'tmp_'+old.id);pend.delete(old.id);cur=null;activate(t);
   }else addTab(t);
   if(sj)toast('Shift_JISとして読み込みました（保存はUTF-8）');
 }
@@ -434,8 +452,8 @@ function holdScroll(){
   const onF=()=>{fix();requestAnimationFrame(fix)};ed.addEventListener('focus',onF);
   return()=>{fix();requestAnimationFrame(fix);setTimeout(()=>{fix();ed.removeEventListener('focus',onF)},500)};
 }
-async function save(t=cur,as=false){const r=holdScroll();try{return await _save(t,as)}finally{r()}}
-async function exportFile(t,data){const r=holdScroll();try{return await _exportFile(t,data)}finally{r()}}
+async function save(t=cur,as=false){if(isSub){toast('サブウィンドウでは保存できません','err');return false}const r=holdScroll();try{return await _save(t,as)}finally{r()}}
+async function exportFile(t,data){if(isSub){toast('サブウィンドウでは保存できません','err');return false}const r=holdScroll();try{return await _exportFile(t,data)}finally{r()}}
 function download(file){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
@@ -541,8 +559,8 @@ function settings(){
 /* ---- 閲覧モード ---- */
 function setView(on,quiet){
   S.view=!!on;if(!quiet)LS.set(P+'settings',S);
-  ed.readOnly=S.view;
-  if(S.view)ed.setAttribute('inputmode','none');else ed.removeAttribute('inputmode');
+  ed.readOnly=ro();
+  if(ro())ed.setAttribute('inputmode','none');else ed.removeAttribute('inputmode');
   const b=$('bView');b.classList.toggle('on',S.view);b.setAttribute('aria-pressed',S.view);
   b.title=S.view?'閲覧モード：オン':'閲覧モード';
   if(!quiet&&document.activeElement===ed){ed.blur();ed.focus({preventScroll:true})}
@@ -676,7 +694,7 @@ function scrollToCaret(){
   if(y<st||y+lhPx>st+h)scr.scrollTop=Math.max(0,y-h/3);
 }
 scr.addEventListener('scroll',schedGut,{passive:true});
-const ro=new ResizeObserver(()=>{clearTimeout(mt);mt=setTimeout(measure,80)});ro.observe(scr);
+const scrRO=new ResizeObserver(()=>{clearTimeout(mt);mt=setTimeout(measure,80)});scrRO.observe(scr);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>measure());
 
 /* ---- ツールバー ---- */
@@ -693,6 +711,7 @@ $('bView').onclick=()=>{setView(!S.view);toast(S.view?'閲覧モード：オン'
 /* ---- 起動：前回のタブと一時ファイルを復元 ---- */
 (async()=>{
   await IDB.open();
+  isSub=!(await getMainLock());
   const ws=LS.get(P+'ws',null);let rest=0;
   if(ws&&Array.isArray(ws.tabs)){
     for(const m of ws.tabs){
@@ -703,7 +722,7 @@ $('bView').onclick=()=>{setView(!S.view);toast(S.view?'閲覧モード：オン'
       tabs.push(t);
     }
   }
-  try{
+  if(!isSub)try{
     const ids=new Set(tabs.map(t=>t.id)),rm=[];
     for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P+'tmp_')&&!ids.has(k.slice(P.length+4)))rm.push(k)}
     rm.forEach(k=>LS.del(k));
@@ -711,7 +730,8 @@ $('bView').onclick=()=>{setView(!S.view);toast(S.view?'閲覧モード：オン'
   if(!tabs.length)tabs.push(makeTab({}));
   apply();
   activate(tabs.find(t=>ws&&t.id===ws.active)||tabs[0]);
-  if(rest)toast(`一時ファイルから${rest}件の未保存の変更を復元しました`);
+  if(isSub){toast('別のウィンドウで開いているため、このウィンドウは閲覧専用です');waitMainLock()}
+  else if(rest)toast(`一時ファイルから${rest}件の未保存の変更を復元しました`);
 })();
 }
 </script>
