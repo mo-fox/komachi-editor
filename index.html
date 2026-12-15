@@ -131,7 +131,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.4'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.5'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -538,7 +538,7 @@ function settings(){
 <label><span>フォント</span><select id="sF">${opt(S.font,[['sans','ゴシック'],['serif','明朝'],['mono','等幅'],['custom','フォント名を指定']])}</select></label>
 <div id="lFc" class="lfc"><label><span>フォント名</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label><div id="fRow"${"queryLocalFonts" in window?"":" hidden"}><select id="sFl"><option value="">一覧から選ぶ…</option></select><button type="button" id="bFl" class="sb">一覧を読み込む</button></div></div>
 <label><span>文字の大きさ：<b id="vSz"></b></span><input type="range" id="sSz" min="10" max="40" step="1" value="${S.size}"></label>
-<label class="ck"><input type="checkbox" id="sZk"${S.zoomKeep?' checked':''}>表示倍率を次回も使う</label>
+<label class="ck"><input type="checkbox" id="sZk"${S.zoomKeep?' checked':''}>終了時の表示倍率を維持する</label>
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
 <label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
