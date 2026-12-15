@@ -99,6 +99,7 @@ body.compact .tab{height:28px}
 body.compact .tab .x{width:24px;height:24px;font-size:14px}
 body.compact .addt{font-size:16px}
 body.drag main::after{content:"ここにドロップして開く";position:absolute;inset:8px;border:2px dashed var(--ac);border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ac);font-weight:700;font-size:16px;z-index:5;pointer-events:none}
+@media (max-width:430px){#sZoom{display:none}}
 @media (max-width:380px){.bar{gap:3px;padding:6px 5px}.bar button{padding:0 7px}footer{font-size:11px;gap:7px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -118,7 +119,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 <nav id="tabs"></nav>
 <main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
 <footer>
-  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sMode"></span><span id="sSave"></span>
+  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
 </footer>
 <input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2 id="mT"></h2><button id="mX" title="閉じる" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mB"></div><div id="mF"></div></div></div>
@@ -130,13 +131,13 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.4'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto',dateFmt:'ymd'};
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto',dateFmt:'ymd',zoomKeep:false,zoom:100};
 const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
@@ -311,6 +312,23 @@ ed.addEventListener('input',e=>{
 });
 ed.addEventListener('compositionstart',()=>{composing=true});
 ed.addEventListener('compositionend',()=>{composing=false;if(ro())return;cur.content=ed.value;markPend(cur);record();refreshDirty();schedStatus();schedMeasure()});
+/* ---- 表示倍率（Ctrl+ホイール、Ctrl++/-/0） ---- */
+let zoom=S.zoomKeep?Math.min(300,Math.max(50,Math.round((+S.zoom||100)/10)*10)):100;
+function setZoom(z){
+  z=Math.min(300,Math.max(50,z));if(z===zoom)return;
+  const st=scr.scrollTop,old=zoom;zoom=z;
+  if(S.zoomKeep){S.zoom=zoom;LS.set(P+'settings',S)}
+  apply();scr.scrollTop=st*zoom/old;renderGut(true);
+}
+let wAcc=0,wT=0;
+window.addEventListener('wheel',e=>{
+  if(!e.ctrlKey)return;
+  e.preventDefault();
+  const now=Date.now();if(now-wT>300)wAcc=0;wT=now;
+  wAcc+=e.deltaMode===1?e.deltaY*33:e.deltaY;
+  if(Math.abs(wAcc)>=50){setZoom(zoom+(wAcc<0?10:-10));wAcc=0}
+},{passive:false});
+
 /* ---- 日付の入力（F5） ---- */
 function dateText(){
   const d=new Date(),ymd=d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
@@ -335,6 +353,9 @@ document.addEventListener('keydown',e=>{
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
   else if(k==='s'){e.preventDefault();save(cur,e.shiftKey)}
   else if(k==='o'){e.preventDefault();openFile()}
+  else if(k==='+'||k==='='||k===';'){e.preventDefault();setZoom(zoom+10)}
+  else if(k==='-'){e.preventDefault();setZoom(zoom-10)}
+  else if(k==='0'){e.preventDefault();setZoom(100)}
 });
 
 /* ---- ステータスバー ---- */
@@ -353,6 +374,7 @@ function status(){
   if(a!==b)c+=`（選択 ${cnt(v.slice(a,b)).toLocaleString()}）`;
   $('sChars').innerHTML=c;
   $('sEol').textContent=cur.eol==='crlf'?'CRLF':'LF';
+  $('sZoom').textContent=zoom+'%';
   $('sSave').textContent=!dirty(cur)?'保存済み':cur.tmpAt?'一時保存 '+hm(cur.tmpAt):'未保存';
 }
 $('sChars').onclick=()=>{const o=['all','nonl','nows'];S.count=o[(o.indexOf(S.count)+1)%3];LS.set(P+'settings',S);status();toast('文字数：'+({all:'すべて数える',nonl:'改行を除く',nows:'空白・改行を除く'})[S.count])};
@@ -498,10 +520,10 @@ function apply(){
   let ff=FAM[S.font]||FAM.sans;
   const cf=(S.customFont||'').replace(/["'\\;{}]/g,'').trim();
   if(S.font==='custom'&&cf)ff=`"${cf}",`+FAM.sans;
-  ed.style.fontFamily=ff;ed.style.fontSize=S.size+'px';ed.style.lineHeight=S.lh;
+  ed.style.fontFamily=ff;ed.style.fontSize=(S.size*zoom/100)+'px';ed.style.lineHeight=S.lh;
   ed.classList.toggle('nowrap',!S.wrap);$('row').classList.toggle('nowrap',!S.wrap);ed.wrap=S.wrap?'soft':'off';
   for(const k of ['fontFamily','fontSize','lineHeight'])mir.style[k]=ed.style[k];
-  gut.hidden=!S.gutter;gut.style.fontSize=Math.max(10,Math.round(S.size*0.7))+'px';
+  gut.hidden=!S.gutter;gut.style.fontSize=Math.max(10,Math.round(S.size*zoom/100*0.7))+'px';
   setView(S.view,true);
   document.documentElement.dataset.theme=S.theme;
   document.documentElement.dataset.accent=S.accent;
@@ -516,6 +538,7 @@ function settings(){
 <label><span>フォント</span><select id="sF">${opt(S.font,[['sans','ゴシック'],['serif','明朝'],['mono','等幅'],['custom','フォント名を指定']])}</select></label>
 <div id="lFc" class="lfc"><label><span>フォント名</span><input type="text" id="sFc" placeholder="例：BIZ UDPゴシック"></label><div id="fRow"${"queryLocalFonts" in window?"":" hidden"}><select id="sFl"><option value="">一覧から選ぶ…</option></select><button type="button" id="bFl" class="sb">一覧を読み込む</button></div></div>
 <label><span>文字の大きさ：<b id="vSz"></b></span><input type="range" id="sSz" min="10" max="40" step="1" value="${S.size}"></label>
+<label class="ck"><input type="checkbox" id="sZk"${S.zoomKeep?' checked':''}>表示倍率を次回も使う</label>
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
 <label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
@@ -535,7 +558,7 @@ function settings(){
   const read=()=>{
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
     S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
-    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;
+    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;S.zoomKeep=g('sZk').checked;S.zoom=zoom;
     if(cur.eol!==g('sTe').value){cur.eol=g('sTe').value;markPend(cur);persistWS();refreshDirty()}
     vals();LS.set(P+'settings',S);apply();
   };
