@@ -108,7 +108,8 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 :root[data-accent=soft] #gut div.sel,:root[data-accent=purple] #gut div.sel{background:color-mix(in srgb,var(--ac) 24%,transparent)}
 :root[data-accent=soft] #gut div.cur,:root[data-accent=purple] #gut div.cur{background:color-mix(in srgb,var(--ac) 36%,transparent)}
 #hl{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
-.hlr{position:absolute;border-radius:2px;background:color-mix(in srgb,var(--ac) 35%,transparent);outline:1px solid var(--ac)}
+.hlr{position:absolute;border-radius:2px;background:color-mix(in srgb,var(--ac) 24%,transparent)}
+.hlr.cur{background:color-mix(in srgb,var(--ac) 36%,transparent);outline:1px solid var(--ac)}
 #gut div.hit::after{content:"";position:absolute;right:2px;top:28%;bottom:28%;width:3px;border-radius:1px;background:var(--ac)}
 #fbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;background:var(--bar);border-bottom:1px solid var(--bd)}
 #fbar[hidden]{display:none}
@@ -166,7 +167,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.11'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.12'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -788,8 +789,8 @@ function runFind(){
       if(m[0]===''){re.lastIndex++;continue}
       fMatches.push([m.index,m.index+m[0].length]);
     }
-    let line=0,pos=0;
-    for(const [a] of fMatches){let j;while((j=v.indexOf('\n',pos))!==-1&&j<a){line++;pos=j+1}hitLines.add(line)}
+    lineStarts=[0];let j=-1;while((j=v.indexOf('\n',j+1))!==-1)lineStarts.push(j+1);
+    for(const [a] of fMatches)hitLines.add(lineOf(a));
   }
   updFindCount();renderGut(true);
 }
@@ -802,30 +803,50 @@ function updFindCount(){
   const dis=ro();$('fRep').disabled=dis||!fMatches.length;$('fAll').disabled=dis||!fMatches.length;
   drawHit();
 }
-/* 検索欄にカーソルがある間は本文の選択が見えないので、今の一致箇所に色を重ねる */
+/* 一致箇所に色を重ねる。画面に見えている範囲だけ描く。
+   今の一致は、本文にカーソルがあるときは普段の選択の色に任せる */
 const hl=document.createElement('div');hl.id='hl';scr.appendChild(hl);
+let lineStarts=[0],hq=0;
+function lineOf(pos){let lo=0,hi=lineStarts.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(lineStarts[m]<=pos)lo=m;else hi=m-1}return lo}
+function schedHits(){if(!hq)hq=requestAnimationFrame(()=>{hq=0;drawHit()})}
 function drawHit(){
   hl.textContent='';
-  if(!findOpen||document.activeElement===ed)return;
-  const i=curMatchIdx();if(i<0)return;
-  const [a,b]=fMatches[i],v=ed.value,ls=v.lastIndexOf('\n',a-1)+1;
-  let le=v.indexOf('\n',a);if(le<0)le=v.length;
-  const L=nl(v.slice(0,ls)),e=Math.min(b,le),top0=tops?tops[L]:padT+L*lhPx;
-  if(top0==null)return;
+  if(!findOpen||!fMatches.length)return;
+  const v=ed.value,st=scr.scrollTop,h=scr.clientHeight;
+  const L0=Math.max(0,lineAtY(st)-1),L1=lineAtY(st+h)+1;
+  const a0=lineStarts[L0]??0,a1=lineStarts[L1+1]??v.length+1;
+  let lo=0,hi=fMatches.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(fMatches[m][1]<=a0)lo=m+1;else hi=m}
+  const ci=curMatchIdx(),focused=document.activeElement===ed,byLine=new Map();
+  for(let i=lo;i<fMatches.length&&fMatches[i][0]<a1;i++){
+    if(i===ci&&focused)continue;
+    const L=lineOf(fMatches[i][0]);if(!byLine.has(L))byLine.set(L,[]);byLine.get(L).push(i);
+  }
+  if(!byLine.size)return;
   mir.textContent='';mir.classList.toggle('pre',!S.wrap);
   if(S.wrap)mir.style.width=ed.getBoundingClientRect().width+'px';
-  const d=document.createElement('div'),sp=document.createElement('span');
-  sp.textContent=v.slice(a,e)||' ';
-  d.append(document.createTextNode(v.slice(ls,a)),sp,document.createTextNode(v.slice(e,le)));
-  mir.appendChild(d);
-  const mr=mir.getBoundingClientRect(),dr=d.getBoundingClientRect();
-  for(const r of sp.getClientRects()){
-    const x=document.createElement('div');x.className='hlr';
-    x.style.cssText=`left:${ed.offsetLeft+r.left-mr.left}px;top:${top0+r.top-dr.top}px;width:${r.width}px;height:${r.height}px`;
-    hl.appendChild(x);
+  const frag=document.createDocumentFragment();
+  for(const [L,idxs] of byLine){
+    const top0=tops?tops[L]:padT+L*lhPx;if(top0==null)continue;
+    const ls=lineStarts[L],le=(lineStarts[L+1]??v.length+1)-1;
+    const d=document.createElement('div'),spans=[];let p=ls;
+    for(const i of idxs){
+      const [a,b]=fMatches[i];if(a<p)continue;const e=Math.min(b,le);
+      const sp=document.createElement('span');sp.textContent=v.slice(a,e)||' ';
+      d.append(document.createTextNode(v.slice(p,a)),sp);spans.push([sp,i===ci]);p=e;
+    }
+    d.append(document.createTextNode(v.slice(p,le)));
+    mir.textContent='';mir.appendChild(d);
+    const mr=mir.getBoundingClientRect(),dr=d.getBoundingClientRect();
+    for(const [sp,isCur] of spans)for(const r of sp.getClientRects()){
+      const x=document.createElement('div');x.className=isCur?'hlr cur':'hlr';
+      x.style.cssText=`left:${ed.offsetLeft+r.left-mr.left}px;top:${top0+r.top-dr.top}px;width:${r.width}px;height:${r.height}px`;
+      frag.appendChild(x);
+    }
   }
-  mir.textContent='';
+  mir.textContent='';hl.appendChild(frag);
 }
+scr.addEventListener('scroll',()=>{if(findOpen)schedHits()},{passive:true});
 ed.addEventListener('focus',()=>{if(findOpen)drawHit()});
 ed.addEventListener('blur',()=>{if(findOpen)setTimeout(drawHit,0)});
 function selectMatch(m){ed.setSelectionRange(m[0],m[1]);scrollToCaret();schedStatus();updFindCount()}
