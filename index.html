@@ -103,6 +103,26 @@ body.compact .tab .x{width:24px;height:24px;font-size:14px}
 body.compact .addt{font-size:16px}
 body.drag main::after{content:"ここにドロップして開く";position:absolute;inset:8px;border:2px dashed var(--ac);border-radius:10px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ac);font-weight:700;font-size:16px;z-index:5;pointer-events:none}
 @media (max-width:430px){#sZoom{display:none}}
+:root[data-accent=soft] #gut div.sel,:root[data-accent=purple] #gut div.sel{background:color-mix(in srgb,var(--ac) 24%,transparent)}
+:root[data-accent=soft] #gut div.cur,:root[data-accent=purple] #gut div.cur{background:color-mix(in srgb,var(--ac) 36%,transparent)}
+#hl{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
+.hlr{position:absolute;border-radius:2px;background:color-mix(in srgb,var(--ac) 35%,transparent);outline:1px solid var(--ac)}
+#gut div.hit::after{content:"";position:absolute;right:2px;top:28%;bottom:28%;width:3px;border-radius:1px;background:var(--ac)}
+#fbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;background:var(--bar);border-bottom:1px solid var(--bd)}
+#fbar[hidden]{display:none}
+#fbar .fr{display:flex;gap:4px;align-items:center}
+#fbar input{flex:1;min-width:0;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+#fbar input:focus{outline:none;border-color:var(--ac)}
+#fbar input.bad{border-color:var(--dan)}
+#fbar button{flex:none;min-height:32px;min-width:32px;padding:0 8px;border:1px solid var(--bd);background:var(--bg);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#fbar button:disabled{opacity:.4;cursor:default}
+#fbar button.ic{border-color:transparent;background:none;padding:0}
+#fbar button.tg{font-size:13px}
+#fbar button.tg.on{background:color-mix(in srgb,var(--ac) 20%,transparent);border-color:var(--ac);color:var(--ac)}
+#fN{flex:none;min-width:44px;text-align:center;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#fN.bad{color:var(--dan)}
+body.compact #fbar button{min-height:26px;min-width:28px}
+body.compact #fbar input{padding:3px 8px;font-size:14px}
 @media (max-width:380px){.bar{gap:3px;padding:6px 5px}.bar button{padding:0 7px}footer{font-size:11px;gap:7px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -120,6 +140,16 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
   <button id="bSet" title="設定">⚙</button>
 </header>
 <nav id="tabs"></nav>
+<div id="fbar" hidden>
+  <div class="fr"><input id="fQ" type="text" placeholder="検索" spellcheck="false" autocomplete="off"><span id="fN"></span>
+  <button id="fPrev" class="ic" title="前へ (Shift+Enter)" aria-label="前へ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button id="fNext" class="ic" title="次へ (Enter)" aria-label="次へ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="fCase" class="tg" title="大文字と小文字を区別" aria-pressed="false">Aa</button>
+  <button id="fRe" class="tg" title="正規表現" aria-pressed="false" style="font-family:ui-monospace,monospace">.*</button>
+  <button id="fX" class="ic" title="閉じる (Esc)" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="fr"><input id="fR" type="text" placeholder="置換後の文字" spellcheck="false" autocomplete="off">
+  <button id="fRep" title="置換 (Enter)">置換</button><button id="fAll" title="すべて置換">すべて置換</button></div>
+</div>
 <main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
 <footer>
   <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
@@ -134,7 +164,7 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.6'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.7'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -350,7 +380,11 @@ document.addEventListener('keydown',e=>{
   if(e.key==='F5'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey){e.preventDefault();if($('modal').hidden)insertDate();return}
   if(!$('modal').hidden){if(e.key==='Escape'&&mClose)mClose(-1);return}
   const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(e.key==='F3'){e.preventDefault();if(findOpen)findStep(e.shiftKey?-1:1);else openFind(false);return}
   if(!c)return;
+  if(k==='f'){e.preventDefault();openFind(false);return}
+  if(k==='h'){e.preventDefault();openFind(true);return}
+  if(e.target!==ed&&e.target.tagName==='INPUT'&&(k==='z'||k==='y'))return;
   if(k==='w'&&!e.shiftKey){e.preventDefault();closeTab(cur);return}
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
@@ -510,6 +544,7 @@ async function menu(){
     ['ダウンロード／共有で書き出す',()=>exportFile(cur)],
     ['タブの名前を変更',()=>renameTab(cur)],
     ['このタブを閉じる',()=>closeTab(cur)],
+    ['検索と置換',()=>openFind(false)],
     ['日付を入力',()=>insertDate()],
     ['すべての一時ファイルを今すぐ保存',()=>{tabs.forEach(markPend);flushTemp();toast('一時保存しました')}]
   ];
@@ -611,6 +646,7 @@ function setGutWidth(d){
   gut.style.width=(w+19+1)+'px';
 }
 function measure(){
+  if(findOpen)schedFind();
   clearTimeout(mt);
   const lines=ed.value.split('\n');nLines=lines.length;
   const cs=getComputedStyle(ed);
@@ -714,7 +750,7 @@ function renderGut(force){
   let lo=0,hi=n-1;
   while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=a)lo=m;else hi=m-1}
   let html='';
-  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div${i===curLine?' class="cur"':i>=selA&&i<=selB?' class="sel"':''} style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
+  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div class="${i===curLine?'cur':i>=selA&&i<=selB?'sel':''}${hitLines.has(i)?' hit':''}" style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
   gut.innerHTML=html;
 }
 function scrollToCaret(){
@@ -726,6 +762,122 @@ function scrollToCaret(){
 scr.addEventListener('scroll',schedGut,{passive:true});
 const scrRO=new ResizeObserver(()=>{clearTimeout(mt);mt=setTimeout(measure,80)});scrRO.observe(scr);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>measure());
+
+/* ---- 検索と置換 ---- */
+let findOpen=false,fCase=false,fRe=false,fMatches=[],hitLines=new Set(),fT=0;
+const fQ=$('fQ'),fR=$('fR'),fN=$('fN');
+function findRegex(){
+  const q=fQ.value;if(!q)return null;
+  try{return new RegExp(fRe?q:q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gm'+(fCase?'':'i'))}
+  catch(e){return false}
+}
+function runFind(){
+  clearTimeout(fT);
+  const re=findRegex();fMatches=[];hitLines=new Set();
+  fQ.classList.toggle('bad',re===false);fN.classList.toggle('bad',re===false);
+  if(re){
+    const v=ed.value;let m,guard=0;re.lastIndex=0;
+    while((m=re.exec(v))&&guard++<20000){
+      if(m[0]===''){re.lastIndex++;continue}
+      fMatches.push([m.index,m.index+m[0].length]);
+    }
+    let line=0,pos=0;
+    for(const [a] of fMatches){let j;while((j=v.indexOf('\n',pos))!==-1&&j<a){line++;pos=j+1}hitLines.add(line)}
+  }
+  updFindCount();renderGut(true);
+}
+function schedFind(){clearTimeout(fT);fT=setTimeout(runFind,150)}
+function curMatchIdx(){const a=ed.selectionStart,b=ed.selectionEnd;return fMatches.findIndex(m=>m[0]===a&&m[1]===b)}
+function updFindCount(){
+  if(findRegex()===false){fN.textContent='式エラー';return}
+  if(!fQ.value){fN.textContent='';return}
+  const i=curMatchIdx();fN.textContent=fMatches.length?(i<0?'-':i+1)+'/'+fMatches.length:'0件';
+  const dis=ro();$('fRep').disabled=dis||!fMatches.length;$('fAll').disabled=dis||!fMatches.length;
+  drawHit();
+}
+/* 検索欄にカーソルがある間は本文の選択が見えないので、今の一致箇所に色を重ねる */
+const hl=document.createElement('div');hl.id='hl';scr.appendChild(hl);
+function drawHit(){
+  hl.textContent='';
+  if(!findOpen||document.activeElement===ed)return;
+  const i=curMatchIdx();if(i<0)return;
+  const [a,b]=fMatches[i],v=ed.value,ls=v.lastIndexOf('\n',a-1)+1;
+  let le=v.indexOf('\n',a);if(le<0)le=v.length;
+  const L=nl(v.slice(0,ls)),e=Math.min(b,le),top0=tops?tops[L]:padT+L*lhPx;
+  if(top0==null)return;
+  mir.textContent='';mir.classList.toggle('pre',!S.wrap);
+  if(S.wrap)mir.style.width=ed.getBoundingClientRect().width+'px';
+  const d=document.createElement('div'),sp=document.createElement('span');
+  sp.textContent=v.slice(a,e)||' ';
+  d.append(document.createTextNode(v.slice(ls,a)),sp,document.createTextNode(v.slice(e,le)));
+  mir.appendChild(d);
+  const mr=mir.getBoundingClientRect(),dr=d.getBoundingClientRect();
+  for(const r of sp.getClientRects()){
+    const x=document.createElement('div');x.className='hlr';
+    x.style.cssText=`left:${ed.offsetLeft+r.left-mr.left}px;top:${top0+r.top-dr.top}px;width:${r.width}px;height:${r.height}px`;
+    hl.appendChild(x);
+  }
+  mir.textContent='';
+}
+ed.addEventListener('focus',()=>{if(findOpen)drawHit()});
+ed.addEventListener('blur',()=>{if(findOpen)setTimeout(drawHit,0)});
+function selectMatch(m){ed.setSelectionRange(m[0],m[1]);scrollToCaret();schedStatus();updFindCount()}
+function findStep(dir){
+  if(!fMatches.length)return;
+  const a=ed.selectionStart,b=ed.selectionEnd;let m;
+  if(dir>0)m=fMatches.find(x=>x[0]>=b&&!(x[0]===a&&x[1]===b))||fMatches[0];
+  else{for(let i=fMatches.length-1;i>=0;i--)if(fMatches[i][1]<=a&&!(fMatches[i][0]===a&&fMatches[i][1]===b)){m=fMatches[i];break}m=m||fMatches[fMatches.length-1]}
+  selectMatch(m);
+}
+function replText(str){
+  if(!fRe)return fR.value;
+  try{return str.replace(new RegExp(fQ.value,fCase?'m':'mi'),fR.value)}catch(e){return fR.value}
+}
+function replaceOne(){
+  if(ro())return;
+  const i=curMatchIdx();
+  if(i<0){findStep(1);return}
+  const [a,b]=fMatches[i],out=replText(ed.value.slice(a,b));
+  cur.hist.grp=false;ed.setRangeText(out,a,b,'end');
+  cur.content=ed.value;markPend(cur);record();cur.hist.grp=false;refreshDirty();
+  runFind();
+  const nx=fMatches.find(x=>x[0]>=a+out.length)||fMatches[0];
+  if(nx)selectMatch(nx);
+  measure();
+}
+function replaceAll(){
+  if(ro())return;
+  const re=findRegex();if(!re||!fMatches.length)return;
+  const n=fMatches.length,v=ed.value;
+  const nv=fRe?v.replace(re,fR.value):v.replace(re,()=>fR.value);
+  if(nv===v)return;
+  cur.hist.grp=false;ed.value=nv;try{ed.setSelectionRange(0,0)}catch(e){}
+  cur.content=nv;markPend(cur);record();cur.hist.grp=false;refreshDirty();
+  measure();runFind();schedStatus();
+  toast(n+'件置換しました');
+}
+function openFind(toRepl){
+  const a=ed.selectionStart,b=ed.selectionEnd,sel=ed.value.slice(a,b);
+  if(sel&&sel.length<200&&!sel.includes('\n'))fQ.value=fRe?sel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'):sel;
+  $('fbar').hidden=false;findOpen=true;runFind();
+  const f=toRepl?fR:fQ;f.focus();f.select();
+}
+function closeFind(){
+  $('fbar').hidden=true;findOpen=false;fMatches=[];hitLines=new Set();hl.textContent='';renderGut(true);ed.focus({preventScroll:true});
+}
+function setTg(btn,on){btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on)}
+fQ.addEventListener('input',()=>{runFind();const b=ed.selectionStart;const m=fMatches.find(x=>x[0]>=b)||fMatches[0];if(m)selectMatch(m)});
+fQ.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findStep(e.shiftKey?-1:1)}else if(e.key==='Escape'){e.preventDefault();closeFind()}});
+fR.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();replaceOne()}else if(e.key==='Escape'){e.preventDefault();closeFind()}});
+ed.addEventListener('keydown',e=>{if(e.key==='Escape'&&findOpen){e.preventDefault();closeFind()}});
+$('fPrev').onclick=()=>findStep(-1);
+$('fNext').onclick=()=>findStep(1);
+$('fCase').onclick=()=>{fCase=!fCase;setTg($('fCase'),fCase);runFind()};
+$('fRe').onclick=()=>{fRe=!fRe;setTg($('fRe'),fRe);runFind()};
+$('fX').onclick=closeFind;
+$('fRep').onclick=replaceOne;
+$('fAll').onclick=replaceAll;
+document.addEventListener('selectionchange',()=>{if(findOpen&&document.activeElement===ed)updFindCount()});
 
 /* ---- ツールバー ---- */
 document.querySelectorAll('.bar button').forEach(b=>b.addEventListener('pointerdown',e=>{if(document.activeElement===ed)e.preventDefault()}));
