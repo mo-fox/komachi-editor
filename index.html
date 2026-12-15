@@ -9,14 +9,12 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-:root{--bg:#fbfaf8;--fg:#1f1f22;--bar:#efede9;--bd:#d6d2cb;--ac:#d9660f;--acfg:#fff;--mut:#6f6d75;--tab:#e3e0da;--dan:#c0392b}
-:root[data-theme=dark]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}
-@media (prefers-color-scheme:dark){:root[data-theme=auto]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#ff9a4d;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}}
-:root[data-accent=soft]{--ac:#c4743c}
-:root[data-accent=purple]{--ac:#8573c2}
-:root[data-accent=soft][data-theme=dark]{--ac:#dca57a}
-:root[data-accent=purple][data-theme=dark]{--ac:#b4a7e3}
-@media (prefers-color-scheme:dark){:root[data-accent=soft][data-theme=auto]{--ac:#dca57a}:root[data-accent=purple][data-theme=auto]{--ac:#b4a7e3}}
+:root{--bg:#fbfaf8;--fg:#1f1f22;--bar:#efede9;--bd:#d6d2cb;--ac:#c4743c;--acd:#7a3f12;--acfg:#fff;--mut:#6f6d75;--tab:#e3e0da;--dan:#c0392b}
+:root[data-theme=dark]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#dca57a;--acd:#ffe9d6;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}
+@media (prefers-color-scheme:dark){:root[data-theme=auto]{--bg:#1c1b20;--fg:#e8e6ee;--bar:#26252c;--bd:#3b3942;--ac:#dca57a;--acd:#ffe9d6;--acfg:#1c1b20;--mut:#9c9aa5;--tab:#2f2e36;--dan:#e5675a}}
+:root[data-accent=purple]{--ac:#8573c2;--acd:#46377f}
+:root[data-accent=purple][data-theme=dark]{--ac:#b4a7e3;--acd:#efeaff}
+@media (prefers-color-scheme:dark){:root[data-accent=purple][data-theme=auto]{--ac:#b4a7e3;--acd:#efeaff}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,"Hiragino Sans","Yu Gothic UI",Meiryo,"Noto Sans JP",sans-serif;overflow:hidden}
@@ -43,7 +41,7 @@ main{flex:1;min-height:0;display:flex;position:relative;overflow:hidden}
 #gut div.sel{background:color-mix(in srgb,var(--ac) 12%,transparent)}
 :root[data-theme=dark] #gut div.sel{background:color-mix(in srgb,var(--ac) 16%,transparent)}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] #gut div.sel{background:color-mix(in srgb,var(--ac) 16%,transparent)}}
-#gut div.cur{color:var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent);box-shadow:inset 3px 0 0 var(--ac)}
+#gut div.cur{color:var(--acd);background:color-mix(in srgb,var(--ac) 18%,transparent);box-shadow:inset 3px 0 0 var(--ac)}
 :root[data-theme=dark] #gut div.cur{background:color-mix(in srgb,var(--ac) 24%,transparent)}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] #gut div.cur{background:color-mix(in srgb,var(--ac) 24%,transparent)}}
 #mir{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;margin:0;padding:12px 14px;box-sizing:border-box;tab-size:4;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -164,14 +162,14 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.7'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-15.8'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'orange',btn:'auto',dateFmt:'ymd',zoomKeep:false,zoom:100};
-const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'soft',btn:'auto',dateFmt:'ymd',zoomKeep:false,zoom:100};
+const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(S.accent!=='purple')S.accent='soft';if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
 const FT=[{description:'テキストファイル',accept:{'text/plain':['.txt','.md','.csv','.log','.json','.ini','.xml','.html','.css','.js']}}];
@@ -591,7 +589,7 @@ function settings(){
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
 <label><span>日付の形式（F5）</span><select id="sDf">${opt(S.dateFmt,[['ymd','yyyy/mm/dd'],['full','hh:mm yyyy/mm/dd (曜日)']])}</select></label>
-<label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['orange','オレンジ'],['soft','淡いオレンジ'],['purple','淡い紫']])}</select></label>
+<label><span>ハイライトの色</span><select id="sAc">${opt(S.accent,[['soft','オレンジ'],['purple','パープル']])}</select></label>
 <label><span>ボタンの大きさ</span><select id="sBt">${opt(S.btn,[['auto','自動'],['large','大きめ'],['small','小さめ']])}</select></label>
 <label><span>テーマ</span><select id="sTh">${opt(S.theme,[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']])}</select></label>`;
   const g=id=>d.querySelector('#'+id);
