@@ -36,6 +36,8 @@ button{font:inherit;color:var(--fg)}
 #tabs::-webkit-scrollbar-track{background:var(--bar)}
 #tabs::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 28%,transparent);border-radius:4px;border:1px solid var(--bar)}
 #tabs::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--fg) 45%,transparent)}
+#tline{display:none}
+@media (pointer:coarse){#tabs{scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}#tline{display:block;position:relative;height:0;flex:none;z-index:3;pointer-events:none}#tline i{position:absolute;left:0;top:-4px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--fg) 32%,transparent);display:none}}
 @media (pointer:fine){#tabs{height:41px}#tabs .tab,body.compact #tabs .tab{height:auto}body.compact #tabs{height:37px}}
 .tab{position:relative;flex:none;display:flex;align-items:center;max-width:260px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
 .tab.on{background:var(--bg);box-shadow:inset 0 2px 0 var(--ac)}
@@ -189,6 +191,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
   <button id="bSet" title="設定" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="18.83,9.72 21.68,10.47 21.68,13.53 18.83,14.28 18.44,15.21 19.93,17.76 17.76,19.93 15.21,18.44 14.28,18.83 13.53,21.68 10.47,21.68 9.72,18.83 8.79,18.44 6.24,19.93 4.07,17.76 5.56,15.21 5.17,14.28 2.32,13.53 2.32,10.47 5.17,9.72 5.56,8.79 4.07,6.24 6.24,4.07 8.79,5.56 9.72,5.17 10.47,2.32 13.53,2.32 14.28,5.17 15.21,5.56 17.76,4.07 19.93,6.24 18.44,8.79"/><circle cx="12" cy="12" r="3"/></svg></button>
 </header>
 <nav id="tabs"></nav>
+<div id="tline" aria-hidden="true"><i></i></div>
 <div id="fbar" hidden>
   <div class="fr"><input id="fQ" type="text" placeholder="検索" spellcheck="false" autocomplete="off"><span id="fN"></span>
   <button id="fPrev" class="ic" title="前へ (Shift+Enter)" aria-label="前へ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -213,7 +216,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-17.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-17.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -314,6 +317,13 @@ function activate(t){
   t._d=dirty(t);
   renderTabs();updUR();status();persistWS();measure();scr.scrollTop=t.scroll;renderGut(true);
 }
+function tLine(){
+  const n=$('tabs'),i=document.querySelector('#tline i');if(!n||!i)return;
+  const W=n.clientWidth,S=n.scrollWidth;
+  if(S<=W+1){i.style.display='none';return}
+  const w=Math.max(24,W*W/S),x=(W-w)*n.scrollLeft/(S-W);
+  i.style.display='block';i.style.width=w+'px';i.style.transform='translateX('+x+'px)';
+}
 function renderTabs(){
   const n=$('tabs');n.textContent='';
   for(const [idx,t] of tabs.entries()){
@@ -328,6 +338,7 @@ function renderTabs(){
   }
   const a=document.createElement('button');a.className='addt';a.textContent='＋';a.title='新規タブ';a.onclick=()=>addTab(makeTab({}));n.appendChild(a);
   const on=n.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
+  tLine();
   document.title=(cur&&dirty(cur)?'● ':'')+(cur?cur.name+' - ':'')+'こまちエディタ';
   const at=document.querySelector('meta[name=application-title]');if(at)at.content=cur?(dirty(cur)?'● ':'')+cur.name:'';
 }
@@ -1206,6 +1217,8 @@ window.addEventListener('touchend',e=>{if(tDrag&&tDrag.touch){if(tDrag.active)e.
 window.addEventListener('touchcancel',()=>{if(tDrag&&tDrag.touch)endTabDrag()});
 tabsEl.addEventListener('contextmenu',e=>e.preventDefault());
 /* ホイールで横スクロール */
+tabsEl.addEventListener('scroll',tLine,{passive:true});
+if(window.ResizeObserver)new ResizeObserver(tLine).observe(tabsEl);
 tabsEl.addEventListener('wheel',e=>{
   if(e.ctrlKey||tabsEl.scrollWidth<=tabsEl.clientWidth||Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;
   e.preventDefault();tabsEl.scrollLeft+=e.deltaMode===1?e.deltaY*33:e.deltaY;
