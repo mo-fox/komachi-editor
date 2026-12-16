@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>こまちエディタ</title>
+<meta name="application-title" content="">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
@@ -36,7 +37,7 @@ button{font:inherit;color:var(--fg)}
 #tabs::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 28%,transparent);border-radius:4px;border:1px solid var(--bar)}
 #tabs::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--fg) 45%,transparent)}
 @media (pointer:fine){#tabs{height:41px}#tabs .tab,body.compact #tabs .tab{height:auto}body.compact #tabs{height:37px}}
-.tab{position:relative;flex:none;display:flex;align-items:center;max-width:200px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
+.tab{position:relative;flex:none;display:flex;align-items:center;max-width:260px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
 .tab.on{background:var(--bg);box-shadow:inset 0 2px 0 var(--ac)}
 .tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab.dirty .nm::before{content:"● ";color:var(--ac)}
@@ -202,7 +203,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-16.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-16.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -306,7 +307,7 @@ function activate(t){
 function renderTabs(){
   const n=$('tabs');n.textContent='';
   for(const [idx,t] of tabs.entries()){
-    const b=document.createElement('div');b.dataset.i=idx;
+    const b=document.createElement('div');b.dataset.i=idx;b.title=t.name;
     b.className='tab'+(t===cur?' on':'')+(dirty(t)?' dirty':'');
     const s=document.createElement('span');s.className='nm';s.textContent=t.name;b.appendChild(s);
     const x=document.createElement('button');x.className='x';x.textContent='×';x.title='閉じる';
@@ -318,6 +319,7 @@ function renderTabs(){
   const a=document.createElement('button');a.className='addt';a.textContent='＋';a.title='新規タブ';a.onclick=()=>addTab(makeTab({}));n.appendChild(a);
   const on=n.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   document.title=(cur&&dirty(cur)?'● ':'')+(cur?cur.name+' - ':'')+'こまちエディタ';
+  const at=document.querySelector('meta[name=application-title]');if(at)at.content=cur?(dirty(cur)?'● ':'')+cur.name:'';
 }
 function refreshDirty(){const d=dirty(cur);if(d!==cur._d){cur._d=d;renderTabs()}}
 async function renameTab(t){
@@ -478,6 +480,7 @@ function renderKeys(d){
     const col=document.createElement('div');col.className='kcol';
     for(const [g,list] of groups){
       const h=document.createElement('h3');h.className='sh';h.textContent=g;col.appendChild(h);
+      if(list.some(([id])=>{const k=keysOf(id)[0];return k&&RESERVED.has(k)&&keyCap!==id})){const w=document.createElement('div');w.className='knote';w.textContent='！の付いたキーは、アプリ版のみ利用可能（ブラウザ版では動作しません）';col.appendChild(w)}
       for(const [id] of list){
         const a=ACT[id],ks=keysOf(id),k=ks[0]||'',changed=!sameKeys(ks,a.def);
         const row=document.createElement('div');row.className='krow';
@@ -503,8 +506,6 @@ function renderKeys(d){
             bb.append(y,no);box.appendChild(bb);
           }
           col.appendChild(box);
-        }else if(k&&RESERVED.has(k)&&keyCap!==id){
-          const w=document.createElement('div');w.className='knote';w.textContent='アプリ版のみ利用可能（ブラウザ版では動作しません）';col.appendChild(w);
         }
       }
     }
