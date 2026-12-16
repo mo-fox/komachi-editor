@@ -68,6 +68,16 @@ footer{display:flex;gap:9px;align-items:center;padding:5px 8px;scrollbar-width:n
 footer b{color:var(--fg);font-weight:600;margin:0 2px}
 footer::-webkit-scrollbar{display:none}
 #sChars{cursor:pointer}
+.sb2{cursor:pointer;padding:1px 4px;margin:0 -4px;border-radius:4px}
+.sb2:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+#pop{position:fixed;z-index:15;min-width:200px;padding:6px 0;background:var(--bg);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);-webkit-user-select:none;user-select:none}
+#pop .ph{padding:6px 14px 4px;font-size:11px;font-weight:600;color:var(--ac)}
+#pop .pi{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:0 14px;border:0;background:none;font:inherit;font-size:13px;color:var(--fg);text-align:left;cursor:pointer}
+#pop .pi::before{content:"";width:8px;height:8px;border-radius:50%;flex:none}
+#pop .pi.on::before{background:var(--ac)}
+#pop .pi:hover:not(:disabled){background:var(--bar)}
+#pop .pi:disabled{color:var(--mut);opacity:.5;cursor:default}
+#pop .psep{height:1px;margin:6px 0;background:var(--bd)}
 #sMode{margin-left:auto;margin-right:-4px;padding:1px 4px;border-radius:4px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
 #modal[hidden]{display:none}
@@ -191,7 +201,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 </div>
 <main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
 <footer>
-  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
+  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol" class="sb2" title="改行コード"></span><span id="sEnc" class="sb2" title="文字コード"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
 </footer>
 <input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2 id="mT"></h2><button id="mX" title="閉じる" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mB"></div><div id="mF"></div></div></div>
@@ -203,7 +213,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-16.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-17.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -269,11 +279,11 @@ function untitled(){let n=1;while(tabs.some(t=>t.name==='無題'+n+'.txt'))n++;r
 function makeTab(o){
   const c=o.content||'';
   const t={id:o.id||uid(),name:o.name||untitled(),content:c,saved:o.saved!=null?o.saved:c,
-    eol:o.eol||S.eol,savedEol:o.savedEol||o.eol||S.eol,handle:o.handle||null,sel:[0,0],scroll:0,tmpAt:null,_d:false};
+    eol:o.eol||S.eol,savedEol:o.savedEol||o.eol||S.eol,enc:o.enc||'utf8',savedEnc:o.savedEnc||o.enc||'utf8',raw:o.raw||null,handle:o.handle||null,sel:[0,0],scroll:0,tmpAt:null,_d:false};
   t.hist={st:[{v:c,s:0,e:0}],i:0,grp:false,last:0};
   return t;
 }
-const dirty=t=>t.content!==t.saved||t.eol!==t.savedEol;
+const dirty=t=>t.content!==t.saved||t.eol!==t.savedEol||t.enc!==t.savedEnc;
 /* ---- 2つ目のウィンドウ対策 ----
    最初に開いたウィンドウだけが記録（タブ一覧・一時保存）を書く。
    2つ目以降は「サブウィンドウ」として閲覧専用になり、何も書き込まない。 */
@@ -292,7 +302,7 @@ function waitMainLock(){
 }
 function persistWS(){
   if(isSub)return;
-  const ok=LS.set(P+'ws',{active:cur&&cur.id,tabs:tabs.map(t=>({id:t.id,name:t.name,saved:t.saved,eol:t.eol,savedEol:t.savedEol}))});
+  const ok=LS.set(P+'ws',{active:cur&&cur.id,tabs:tabs.map(t=>({id:t.id,name:t.name,saved:t.saved,eol:t.eol,savedEol:t.savedEol,enc:t.enc,savedEnc:t.savedEnc}))});
   if(!ok)toast('端末の保存容量が足りません','err');
 }
 function markPend(t){if(!pend.size)pendSince=Date.now();pend.add(t.id)}
@@ -548,6 +558,7 @@ function status(){
   if(a!==b)c+=`（選択 ${cnt(v.slice(a,b)).toLocaleString()}）`;
   $('sChars').innerHTML=c;
   $('sEol').textContent=cur.eol==='crlf'?'CRLF':'LF';
+  $('sEnc').textContent=ENC_LABEL[cur.enc]||'UTF-8';
   $('sZoom').textContent=zoom+'%';
   $('sSave').textContent=!dirty(cur)?'保存済み':cur.tmpAt?'一時保存 '+hm(cur.tmpAt):'未保存';
 }
@@ -560,7 +571,7 @@ function flushTemp(){
   const now=Date.now();
   for(const id of pend){
     const t=tabs.find(x=>x.id===id);if(!t)continue;
-    if(dirty(t)){if(LS.set(P+'tmp_'+id,{c:t.content,eol:t.eol,at:now}))t.tmpAt=now;else toast('一時保存に失敗しました（容量不足）','err')}
+    if(dirty(t)){if(LS.set(P+'tmp_'+id,{c:t.content,eol:t.eol,enc:t.enc,at:now}))t.tmpAt=now;else toast('一時保存に失敗しました（容量不足）','err')}
     else{LS.del(P+'tmp_'+id);t.tmpAt=null}
   }
   pend.clear();schedStatus();
@@ -602,20 +613,112 @@ document.addEventListener('drop',async e=>{
     if(file)await loadFile(file,h);
   }
 });
-async function loadFile(f,h){
-  const buf=await f.arrayBuffer();let text,sj=false;
-  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}
-  catch(e){try{text=new TextDecoder('shift_jis').decode(buf);sj=true}catch(e2){text=new TextDecoder().decode(buf)}}
+/* ---- 文字コード ---- */
+const ENC_LABEL={utf8:'UTF-8',utf8bom:'UTF-8 BOM',sjis:'Shift_JIS'};
+function decodeBytes(buf,enc){
+  const u=new Uint8Array(buf),bom=u.length>=3&&u[0]===0xEF&&u[1]===0xBB&&u[2]===0xBF;
+  let text;
+  if(!enc){
+    if(bom)enc='utf8bom';
+    else{try{new TextDecoder('utf-8',{fatal:true}).decode(u);enc='utf8'}catch(e){enc='sjis'}}
+  }
+  if(enc==='sjis')text=new TextDecoder('shift_jis').decode(u);
+  else{text=new TextDecoder('utf-8').decode(u);if(enc!=='utf8bom'&&bom)enc='utf8bom';if(enc==='utf8bom'&&!bom)enc='utf8'}
   if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
   const eol=/\r\n/.test(text)?'crlf':'lf';
-  text=text.replace(/\r\n?/g,'\n');
-  const t=makeTab({name:f.name,content:text,saved:text,eol,savedEol:eol,handle:h});
+  return {text:text.replace(/\r\n?/g,'\n'),enc,eol};
+}
+/* Shift_JIS（Windowsの日本語）の変換表を、ブラウザの読み取り機能から組み立てる */
+let SJIS=null;
+function sjisTable(){
+  if(SJIS)return SJIS;
+  const m=new Map(),dec=new TextDecoder('shift_jis');
+  for(let b=0xA1;b<=0xDF;b++)m.set(dec.decode(new Uint8Array([b])),[b]);
+  const pass=leads=>{for(const h of leads)for(let l=0x40;l<=0xFC;l++){if(l===0x7F)continue;const c=dec.decode(new Uint8Array([h,l]));if(c.length===1&&c!=='�'&&!m.has(c))m.set(c,[h,l])}};
+  const main=[],ext=[];
+  for(let h=0x81;h<=0xFC;h++){if(h>0x9F&&h<0xE0)continue;(h===0xED||h===0xEE?ext:main).push(h)}
+  pass(main);pass(ext);
+  if(!m.has('¥'))m.set('¥',[0x5C]);if(!m.has('‾'))m.set('‾',[0x7E]);if(!m.has('−')&&m.has('－'))m.set('−',m.get('－'));
+  return SJIS=m;
+}
+function sjisBad(text){const m=sjisTable();let n=0;for(const ch of text){if(ch.charCodeAt(0)<0x80)continue;if(!m.has(ch))n++}return n}
+function sjisClean(text){const m=sjisTable();let o='';for(const ch of text)o+=ch.charCodeAt(0)<0x80||m.has(ch)?ch:'?';return o}
+function encodeOut(t){
+  const text=outText(t);
+  if(t.enc==='sjis'){
+    const m=sjisTable(),out=[];
+    for(const ch of text){const c=ch.charCodeAt(0);if(c<0x80){out.push(c);continue}const b=m.get(ch);if(b)out.push(...b);else out.push(0x3F)}
+    return new Uint8Array(out);
+  }
+  const u=new TextEncoder().encode(text);
+  if(t.enc!=='utf8bom')return u;
+  const r=new Uint8Array(u.length+3);r.set([0xEF,0xBB,0xBF]);r.set(u,3);return r;
+}
+/* Shift_JISで表せない文字があれば、保存の前に確かめる */
+async function checkEnc(t){
+  if(t===cur)t.content=ed.value;
+  if(t.enc!=='sjis')return true;
+  const n=sjisBad(t.content);if(!n)return true;
+  const r=await modal('保存できない文字があります',`Shift_JISで保存できない文字が${n}文字あります。「?」に置き換えて保存しますか？`,[{l:'保存しない'},{l:'?に置き換えて保存',c:'pri'}]);
+  if(r!==1)return false;
+  const v=sjisClean(t.content);
+  if(t===cur){cur.hist.grp=false;ed.value=v;cur.content=v;record();cur.hist.grp=false;measure()}else t.content=v;
+  return true;
+}
+async function loadFile(f,h){
+  const buf=await f.arrayBuffer();
+  const {text,enc,eol}=decodeBytes(buf);
+  const t=makeTab({name:f.name,content:text,saved:text,eol,savedEol:eol,enc,savedEnc:enc,raw:buf,handle:h});
   if(h&&!isSub)IDB.put(t.id,h);
   if(cur&&!cur.content&&!cur.saved&&!cur.handle){
     const old=cur;tabs[tabs.indexOf(old)]=t;if(!isSub)LS.del(P+'tmp_'+old.id);pend.delete(old.id);cur=null;activate(t);
   }else addTab(t);
-  if(sj)toast('Shift_JISとして読み込みました（保存はUTF-8）');
 }
+async function reopenAs(t,enc){
+  let buf=t.raw;
+  if(!buf&&t.handle){
+    try{
+      if(t.handle.queryPermission&&(await t.handle.queryPermission({mode:'read'}))!=='granted'&&(await t.handle.requestPermission({mode:'read'}))!=='granted')throw 0;
+      buf=await (await t.handle.getFile()).arrayBuffer();
+    }catch(e){toast('元のファイルを読み直せませんでした','err');return}
+  }
+  if(!buf)return;
+  if(dirty(t)){const r=await modal('開き直す',`「${t.name}」の保存していない変更は失われます。`,[{l:'キャンセル'},{l:'開き直す',c:'dan'}]);if(r!==1)return}
+  const d=decodeBytes(buf,enc);
+  Object.assign(t,{content:d.text,saved:d.text,eol:d.eol,savedEol:d.eol,enc:d.enc,savedEnc:d.enc,raw:buf,tmpAt:null,sel:[0,0],scroll:0});
+  t.hist={st:[{v:d.text,s:0,e:0}],i:0,grp:false,last:0};
+  if(!isSub)LS.del(P+'tmp_'+t.id);pend.delete(t.id);
+  if(t===cur){cur=null;activate(t)}else{persistWS();renderTabs()}
+  toast(ENC_LABEL[d.enc]+'で開き直しました');
+}
+/* ステータスバーの文字コード・改行コードのメニュー */
+function statusMenu(anchor,kind){
+  closePop();
+  const t=cur,p=document.createElement('div');p.id='pop';
+  const head=txt=>{const h=document.createElement('div');h.className='ph';h.textContent=txt;p.appendChild(h)};
+  const item=(txt,on,fn,dis)=>{const b=document.createElement('button');b.type='button';b.className='pi'+(on?' on':'');b.textContent=txt;b.disabled=!!dis;b.onclick=()=>{closePop();fn()};p.appendChild(b)};
+  if(kind==='enc'){
+    head('保存するときの文字コード');
+    for(const e of ['sjis','utf8','utf8bom'])item(ENC_LABEL[e],t.enc===e,()=>{t.enc=e;markPend(t);persistWS();refreshDirty();status()});
+    const sep=document.createElement('div');sep.className='psep';p.appendChild(sep);
+    head('文字コードを指定して開き直す');
+    const can=!!(t.raw||t.handle);
+    item('Shift_JISで開き直す',false,()=>reopenAs(t,'sjis'),!can);
+    item('UTF-8で開き直す',false,()=>reopenAs(t,'utf8'),!can);
+  }else{
+    head('改行コード');
+    for(const e of ['lf','crlf'])item(e==='lf'?'LF':'CRLF',t.eol===e,()=>{t.eol=e;markPend(t);persistWS();refreshDirty();status()});
+  }
+  document.body.appendChild(p);
+  const r=anchor.getBoundingClientRect(),w=p.offsetWidth;
+  p.style.left=Math.max(6,Math.min(window.innerWidth-w-6,r.left+r.width/2-w/2))+'px';
+  p.style.bottom=(window.innerHeight-r.top+6)+'px';
+}
+function closePop(){const p=$('pop');if(p)p.remove()}
+document.addEventListener('pointerdown',e=>{const p=$('pop');if(p&&!p.contains(e.target)&&e.target.id!=='sEnc'&&e.target.id!=='sEol')closePop()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pop')){e.stopPropagation();closePop()}},true);
+$('sEnc').onclick=e=>{if($('pop'))closePop();else statusMenu(e.currentTarget,'enc')};
+$('sEol').onclick=e=>{if($('pop'))closePop();else statusMenu(e.currentTarget,'eol')};
 
 /* ---- 保存 ---- */
 function outText(t){return t.eol==='crlf'?t.content.replace(/\n/g,'\r\n'):t.content}
@@ -626,13 +729,13 @@ async function writeH(h,data){
   const w=await h.createWritable();await w.write(data);await w.close();
 }
 function done(t,msg){
-  t.saved=t.content;t.savedEol=t.eol;t.tmpAt=null;t._d=false;
+  t.saved=t.content;t.savedEol=t.eol;t.savedEnc=t.enc;t.tmpAt=null;t._d=false;
   LS.del(P+'tmp_'+t.id);pend.delete(t.id);
   persistWS();renderTabs();status();toast(msg||'保存しました');return true;
 }
 async function _save(t=cur,as=false){
-  if(t===cur)t.content=ed.value;
-  const data=outText(t);
+  if(!await checkEnc(t))return false;
+  const data=encodeOut(t);
   if(FSA){
     if(t.handle&&!as){try{await writeH(t.handle,data);return done(t)}catch(e){console.warn(e)}}
     try{
@@ -655,8 +758,7 @@ function download(file){
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 async function _exportFile(t,data){
-  if(t===cur)t.content=ed.value;
-  if(data==null)data=outText(t);
+  if(data==null){if(!await checkEnc(t))return false;data=encodeOut(t)}
   t.name=withExt(t.name);const file=new File([data],t.name,{type:'text/plain'});
   let canS=false;try{canS=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
   const r=await modal('保存先を選ぶ',
@@ -1134,7 +1236,7 @@ $('bView').onclick=()=>{setView(!S.view);toast(S.view?'閲覧モード：オン'
   if(ws&&Array.isArray(ws.tabs)){
     for(const m of ws.tabs){
       const tmp=LS.get(P+'tmp_'+m.id,null);
-      const t=makeTab({id:m.id,name:m.name,saved:m.saved||'',content:tmp?tmp.c:(m.saved||''),eol:tmp&&tmp.eol?tmp.eol:m.eol,savedEol:m.savedEol||m.eol});
+      const t=makeTab({id:m.id,name:m.name,saved:m.saved||'',content:tmp?tmp.c:(m.saved||''),eol:tmp&&tmp.eol?tmp.eol:m.eol,savedEol:m.savedEol||m.eol,enc:tmp&&tmp.enc?tmp.enc:m.enc,savedEnc:m.savedEnc||m.enc});
       if(tmp){t.tmpAt=tmp.at;rest++}
       t.handle=await IDB.get(m.id);
       tabs.push(t);
