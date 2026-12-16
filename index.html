@@ -16,6 +16,11 @@
 :root[data-accent=purple][data-theme=dark]{--ac:#b4a7e3;--acd:#efeaff}
 @media (prefers-color-scheme:dark){:root[data-accent=purple][data-theme=auto]{--ac:#b4a7e3;--acd:#efeaff}}
 *{box-sizing:border-box}
+#tabs{-webkit-touch-callout:none}
+.tab.dragging{opacity:.45}
+.tab.dropL::before,.tab.dropR::after{content:"";position:absolute;top:4px;bottom:4px;width:3px;border-radius:2px;background:var(--ac)}
+.tab.dropL::before{left:-2px}.tab.dropR::after{right:-2px}
+body.tdrag,body.tdrag *{cursor:grabbing!important}
 .bar,#tabs,footer,#fbar,.mh,#mF{-webkit-user-select:none;user-select:none}
 #fbar input{-webkit-user-select:text;user-select:text}
 html,body{margin:0;height:100%}
@@ -26,7 +31,7 @@ button{font:inherit;color:var(--fg)}
 .bar button:disabled{opacity:.35;cursor:default}
 .bar .sp{flex:1}
 #tabs{display:flex;overflow-x:auto;background:var(--bar);border-bottom:1px solid var(--bd);flex:none;scrollbar-width:thin}
-.tab{flex:none;display:flex;align-items:center;max-width:200px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
+.tab{position:relative;flex:none;display:flex;align-items:center;max-width:200px;height:32px;padding:0 2px 0 12px;border-right:1px solid var(--bd);background:var(--tab);cursor:pointer;user-select:none}
 .tab.on{background:var(--bg);box-shadow:inset 0 2px 0 var(--ac)}
 .tab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab.dirty .nm::before{content:"● ";color:var(--ac)}
@@ -167,7 +172,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-15.12'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-16.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -270,13 +275,13 @@ function activate(t){
 }
 function renderTabs(){
   const n=$('tabs');n.textContent='';
-  for(const t of tabs){
-    const b=document.createElement('div');
+  for(const [idx,t] of tabs.entries()){
+    const b=document.createElement('div');b.dataset.i=idx;
     b.className='tab'+(t===cur?' on':'')+(dirty(t)?' dirty':'');
     const s=document.createElement('span');s.className='nm';s.textContent=t.name;b.appendChild(s);
     const x=document.createElement('button');x.className='x';x.textContent='×';x.title='閉じる';
     x.onclick=e=>{e.stopPropagation();closeTab(t)};b.appendChild(x);
-    b.onclick=()=>{if(t!==cur)activate(t)};
+    b.onclick=()=>{if(tabDragEnded)return;if(t!==cur)activate(t)};
     b.ondblclick=()=>renameTab(t);
     n.appendChild(b);
   }
@@ -386,6 +391,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='F3'){e.preventDefault();if(findOpen)findStep(e.shiftKey?-1:1);else openFind(false);return}
   if(!c)return;
   if(k==='a'&&e.target!==ed&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();ed.focus({preventScroll:true});ed.select();schedStatus();return}
+  if(k==='pageup'||k==='pagedown'){e.preventDefault();const d=k==='pagedown'?1:-1;if(e.shiftKey)shiftTab(d);else cycleTab(d);return}
+  if(k==='tab'){e.preventDefault();cycleTab(e.shiftKey?-1:1);return}
   if(k==='f'){e.preventDefault();openFind(false);return}
   if(k==='h'){e.preventDefault();openFind(true);return}
   if(e.target!==ed&&e.target.tagName==='INPUT'&&(k==='z'||k==='y'))return;
@@ -906,6 +913,78 @@ $('fX').onclick=closeFind;
 $('fRep').onclick=replaceOne;
 $('fAll').onclick=replaceAll;
 document.addEventListener('selectionchange',()=>{if(findOpen&&document.activeElement===ed)updFindCount()});
+
+/* ---- タブの切り替え・並べ替え ---- */
+function cycleTab(d){const n=tabs.length;if(n<2)return;activate(tabs[(tabs.indexOf(cur)+d+n)%n])}
+function moveTab(i,j){if(i===j||j<0||j>=tabs.length)return;const [t]=tabs.splice(i,1);tabs.splice(j,0,t);persistWS();renderTabs()}
+function shiftTab(d){const i=tabs.indexOf(cur);moveTab(i,i+d)}
+const tabsEl=$('tabs');
+let tDrag=null,tabDragEnded=false,tTimer=0;
+function tabIndexAt(x){
+  const els=[...tabsEl.querySelectorAll('.tab')];
+  for(let k=0;k<els.length;k++){const r=els[k].getBoundingClientRect();if(x<r.left+r.width/2)return k}
+  return els.length;
+}
+function showDrop(j){
+  const els=tabsEl.querySelectorAll('.tab');
+  els.forEach((el,k)=>{el.classList.toggle('dropL',k===j);el.classList.toggle('dropR',j===els.length&&k===els.length-1)});
+}
+function startTabDrag(){
+  tDrag.active=true;tDrag.j=tDrag.i;
+  const el=tabsEl.querySelectorAll('.tab')[tDrag.i];if(el)el.classList.add('dragging');
+  document.body.classList.add('tdrag');
+}
+function moveTabDrag(x){
+  const r=tabsEl.getBoundingClientRect();
+  if(x<r.left+28)tabsEl.scrollLeft-=12;else if(x>r.right-28)tabsEl.scrollLeft+=12;
+  tDrag.j=tabIndexAt(x);showDrop(tDrag.j);
+}
+function endTabDrag(){
+  clearTimeout(tTimer);
+  if(!tDrag)return;
+  const d=tDrag;tDrag=null;
+  if(!d.active)return;
+  document.body.classList.remove('tdrag');
+  let j=d.j;if(j>d.i)j--;
+  tabDragEnded=true;setTimeout(()=>{tabDragEnded=false},60);
+  if(j!==d.i)moveTab(d.i,j);else renderTabs();
+}
+/* マウス：つかんで少し動かしたら並べ替え */
+tabsEl.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('.x'))return;
+  const el=e.target.closest('.tab');if(!el)return;
+  tDrag={i:+el.dataset.i,x0:e.clientX,active:false,mouse:true};
+});
+window.addEventListener('pointermove',e=>{
+  if(!tDrag||!tDrag.mouse)return;
+  if(!tDrag.active){if(Math.abs(e.clientX-tDrag.x0)>5)startTabDrag();else return}
+  moveTabDrag(e.clientX);
+});
+window.addEventListener('pointerup',e=>{if(tDrag&&tDrag.mouse)endTabDrag()});
+/* スマホ：長押ししてから並べ替え */
+tabsEl.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||e.target.closest('.x'))return;
+  const el=e.target.closest('.tab');if(!el)return;
+  const t=e.touches[0];
+  tDrag={i:+el.dataset.i,x0:t.clientX,y0:t.clientY,active:false,touch:true};
+  clearTimeout(tTimer);
+  tTimer=setTimeout(()=>{if(tDrag&&tDrag.touch&&!tDrag.active){startTabDrag();try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}}},400);
+},{passive:true});
+window.addEventListener('touchmove',e=>{
+  if(!tDrag||!tDrag.touch)return;
+  const t=e.touches[0];
+  if(!tDrag.active){if(Math.hypot(t.clientX-tDrag.x0,t.clientY-tDrag.y0)>8){clearTimeout(tTimer);tDrag=null}return}
+  e.preventDefault();moveTabDrag(t.clientX);
+},{passive:false});
+window.addEventListener('touchend',e=>{if(tDrag&&tDrag.touch){if(tDrag.active)e.preventDefault();endTabDrag()}},{passive:false});
+window.addEventListener('touchcancel',()=>{if(tDrag&&tDrag.touch)endTabDrag()});
+tabsEl.addEventListener('contextmenu',e=>e.preventDefault());
+/* ホイールクリックで閉じる */
+tabsEl.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+tabsEl.addEventListener('auxclick',e=>{
+  if(e.button!==1)return;const el=e.target.closest('.tab');if(!el)return;
+  e.preventDefault();closeTab(tabs[+el.dataset.i]);
+});
 
 /* ---- ツールバー ---- */
 document.querySelectorAll('.bar button').forEach(b=>b.addEventListener('pointerdown',e=>{if(document.activeElement===ed)e.preventDefault()}));
