@@ -203,7 +203,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 </div>
 <main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
 <footer>
-  <span id="sPos"></span><span id="sLines"></span><span id="sChars" class="sb2" title="文字数の数え方"></span><span id="sEol" class="sb2" title="改行コード"></span><span id="sEnc" class="sb2" title="文字コード"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
+  <span id="sPos"></span><span id="sLines"></span><span id="sChars" class="sb2" title="文字数カウント方式"></span><span id="sEol" class="sb2" title="改行コード"></span><span id="sEnc" class="sb2" title="文字コード"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
 </footer>
 <input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2 id="mT"></h2><button id="mX" title="閉じる" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mB"></div><div id="mF"></div></div></div>
@@ -215,7 +215,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-18.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-18.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -693,13 +693,13 @@ async function reopenAs(t,enc){
     }catch(e){toast('元のファイルを読み直せませんでした','err');return}
   }
   if(!buf)return;
-  if(dirty(t)){const r=await modal('開き直す',`「${t.name}」の保存していない変更は失われます。`,[{l:'キャンセル'},{l:'開き直す',c:'dan'}]);if(r!==1)return}
+  if(dirty(t)){const r=await modal('再読込',`「${t.name}」の保存していない変更は失われます。`,[{l:'キャンセル'},{l:'再読込',c:'dan'}]);if(r!==1)return}
   const d=decodeBytes(buf,enc);
   Object.assign(t,{content:d.text,saved:d.text,eol:d.eol,savedEol:d.eol,enc:d.enc,savedEnc:d.enc,raw:buf,tmpAt:null,sel:[0,0],scroll:0});
   t.hist={st:[{v:d.text,s:0,e:0}],i:0,grp:false,last:0};
   if(!isSub)LS.del(P+'tmp_'+t.id);pend.delete(t.id);
   if(t===cur){cur=null;activate(t)}else{persistWS();renderTabs()}
-  toast(ENC_LABEL[d.enc]+'で開き直しました');
+  toast(ENC_LABEL[d.enc]+'で再読込しました');
 }
 /* ステータスバーの文字コード・改行コードのメニュー */
 function statusMenu(anchor,kind){
@@ -708,18 +708,18 @@ function statusMenu(anchor,kind){
   const head=txt=>{const h=document.createElement('div');h.className='ph';h.textContent=txt;p.appendChild(h)};
   const item=(txt,on,fn,dis)=>{const b=document.createElement('button');b.type='button';b.className='pi'+(on?' on':'');b.textContent=txt;b.disabled=!!dis;b.onclick=()=>{closePop();fn()};p.appendChild(b)};
   if(kind==='enc'){
-    head('保存するときの文字コード');
+    head('保存時の文字コード');
     for(const e of ['sjis','utf8','utf8bom'])item(ENC_LABEL[e],t.enc===e,()=>{t.enc=e;markPend(t);persistWS();refreshDirty();status()});
     const sep=document.createElement('div');sep.className='psep';p.appendChild(sep);
-    head('文字コードを指定して開き直す');
+    head('文字コードを指定して再読込');
     const can=!!(t.raw||t.handle);
-    item('Shift_JISで開き直す',false,()=>reopenAs(t,'sjis'),!can);
-    item('UTF-8で開き直す',false,()=>reopenAs(t,'utf8'),!can);
+    item('Shift_JISで再読込',false,()=>reopenAs(t,'sjis'),!can);
+    item('UTF-8で再読込',false,()=>reopenAs(t,'utf8'),!can);
   }else if(kind==='cnt'){
-    head('文字数の数え方');
+    head('文字数カウント方式');
     for(const [k,l] of [['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])item(l,S.count===k,()=>{S.count=k;LS.set(P+'settings',S);status()});
   }else{
-    head('改行コード');
+    head('保存時の改行コード');
     for(const e of ['lf','crlf'])item(e==='lf'?'LF':'CRLF',t.eol===e,()=>{t.eol=e;markPend(t);persistWS();refreshDirty();status()});
   }
   document.body.appendChild(p);
@@ -843,7 +843,6 @@ function settings(){
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
 <label><span>日付の形式（F5）</span><select id="sDf">${opt(S.dateFmt,[['ymd','yyyy/mm/dd'],['full','hh:mm yyyy/mm/dd (曜日)']])}</select></label>
 <button type="button" id="bKeys" class="sb kbtn">ショートカットキーの設定</button>
-<label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
 <h3 class="sh">保存</h3>
 <div class="fld"><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></div>
 <div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>`;
@@ -852,7 +851,7 @@ function settings(){
   const vals=()=>{g('vSz').textContent=g('sSz').value+'px';g('vLh').textContent=(+g('sLh').value).toFixed(1);g('vUn').textContent=g('sUn').value+'回';g('lFc').style.display=g('sF').value==='custom'?'':'none'};
   const read=()=>{
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
-    S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
+    S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;
     S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;S.zoomKeep=g('sZk').checked;S.zoom=zoom;
     vals();LS.set(P+'settings',S);apply();
   };
