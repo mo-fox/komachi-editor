@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>こまちエディタ</title>
-<meta name="application-title" content="">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
@@ -204,7 +203,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 </div>
 <main><div id="scr"><div id="row"><div id="gut" aria-hidden="true"></div><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div></div><div id="mir" aria-hidden="true"></div></main>
 <footer>
-  <span id="sPos"></span><span id="sLines"></span><span id="sChars" title="タップで数え方を切替"></span><span id="sEol" class="sb2" title="改行コード"></span><span id="sEnc" class="sb2" title="文字コード"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
+  <span id="sPos"></span><span id="sLines"></span><span id="sChars" class="sb2" title="文字数の数え方"></span><span id="sEol" class="sb2" title="改行コード"></span><span id="sEnc" class="sb2" title="文字コード"></span><span id="sZoom" title="Ctrl+0で100%に戻す"></span><span id="sMode"></span><span id="sSave"></span>
 </footer>
 <input type="file" id="fi" accept=".txt,.md,.csv,.log,.json,.ini,.xml,.html,.css,.js,text/*" multiple hidden>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mh"><h2 id="mT"></h2><button id="mX" title="閉じる" aria-label="閉じる"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="mB"></div><div id="mF"></div></div></div>
@@ -216,7 +215,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-17.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-18.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -324,6 +323,7 @@ function tLine(){
   const w=Math.max(24,W*W/S),x=(W-w)*n.scrollLeft/(S-W);
   i.style.display='block';i.style.width=w+'px';i.style.transform='translateX('+x+'px)';
 }
+function isApp(){return !matchMedia('(display-mode: browser)').matches}
 function renderTabs(){
   const n=$('tabs');n.textContent='';
   for(const [idx,t] of tabs.entries()){
@@ -339,8 +339,8 @@ function renderTabs(){
   const a=document.createElement('button');a.className='addt';a.textContent='＋';a.title='新規タブ';a.onclick=()=>addTab(makeTab({}));n.appendChild(a);
   const on=n.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   tLine();
-  document.title=(cur&&dirty(cur)?'● ':'')+(cur?cur.name+' - ':'')+'こまちエディタ';
-  const at=document.querySelector('meta[name=application-title]');if(at)at.content=cur?(dirty(cur)?'● ':'')+cur.name:'';
+  const fn=cur?(dirty(cur)?'● ':'')+cur.name:'';
+  document.title=isApp()?'こまちエディタ'+(fn?' - '+fn:''):(fn?fn+' - ':'')+'こまちエディタ';
 }
 function refreshDirty(){const d=dirty(cur);if(d!==cur._d){cur._d=d;renderTabs()}}
 async function renameTab(t){
@@ -573,7 +573,6 @@ function status(){
   $('sZoom').textContent=zoom+'%';
   $('sSave').textContent=!dirty(cur)?'保存済み':cur.tmpAt?'一時保存 '+hm(cur.tmpAt):'未保存';
 }
-$('sChars').onclick=()=>{const o=['all','nonl','nows'];S.count=o[(o.indexOf(S.count)+1)%3];LS.set(P+'settings',S);status();toast('文字数：'+({all:'すべて数える',nonl:'改行を除く',nows:'空白・改行を除く'})[S.count])};
 
 /* ---- 一時ファイル（自動保存） ---- */
 function flushTemp(){
@@ -716,6 +715,9 @@ function statusMenu(anchor,kind){
     const can=!!(t.raw||t.handle);
     item('Shift_JISで開き直す',false,()=>reopenAs(t,'sjis'),!can);
     item('UTF-8で開き直す',false,()=>reopenAs(t,'utf8'),!can);
+  }else if(kind==='cnt'){
+    head('文字数の数え方');
+    for(const [k,l] of [['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])item(l,S.count===k,()=>{S.count=k;LS.set(P+'settings',S);status()});
   }else{
     head('改行コード');
     for(const e of ['lf','crlf'])item(e==='lf'?'LF':'CRLF',t.eol===e,()=>{t.eol=e;markPend(t);persistWS();refreshDirty();status()});
@@ -726,10 +728,11 @@ function statusMenu(anchor,kind){
   p.style.bottom=(window.innerHeight-r.top+6)+'px';
 }
 function closePop(){const p=$('pop');if(p)p.remove()}
-document.addEventListener('pointerdown',e=>{const p=$('pop');if(p&&!p.contains(e.target)&&e.target.id!=='sEnc'&&e.target.id!=='sEol')closePop()});
+document.addEventListener('pointerdown',e=>{const p=$('pop');if(p&&!p.contains(e.target)&&!e.target.closest('.sb2'))closePop()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pop')){e.stopPropagation();closePop()}},true);
 $('sEnc').onclick=e=>{if($('pop'))closePop();else statusMenu(e.currentTarget,'enc')};
 $('sEol').onclick=e=>{if($('pop'))closePop();else statusMenu(e.currentTarget,'eol')};
+$('sChars').onclick=e=>{if($('pop'))closePop();else statusMenu(e.currentTarget,'cnt')};
 
 /* ---- 保存 ---- */
 function outText(t){return t.eol==='crlf'?t.content.replace(/\n/g,'\r\n'):t.content}
@@ -843,7 +846,6 @@ function settings(){
 <label><span>文字数の数え方</span><select id="sCo">${opt(S.count,[['all','すべて数える'],['nonl','改行を除く'],['nows','空白・改行を除く']])}</select></label>
 <h3 class="sh">保存</h3>
 <div class="fld"><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></div>
-<div class="fld"><span id="lTe">このファイルの改行コード</span><select id="sTe">${opt(cur.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>
 <div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>`;
   const g=id=>d.querySelector('#'+id);
   g('sFc').value=S.customFont||'';
@@ -852,7 +854,6 @@ function settings(){
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
     S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;S.count=g('sCo').value;
     S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;S.zoomKeep=g('sZk').checked;S.zoom=zoom;
-    if(cur.eol!==g('sTe').value){cur.eol=g('sTe').value;markPend(cur);persistWS();refreshDirty()}
     vals();LS.set(P+'settings',S);apply();
   };
   g('bKeys').onclick=()=>{if(mClose)mClose(-1);openKeys()};
@@ -867,7 +868,6 @@ function settings(){
   fl.onchange=()=>{if(fl.value){g('sFc').value=fl.value;read()}};
   vals();
   const EOL='LF：Android・Mac・Webの標準。迷ったらこちら。\nCRLF：Windowsの昔からの標準。古いWindowsのソフトで開くと、LFでは全部1行に見えることがあります。';
-  g('lTe').appendChild(helpBtn('いま開いているファイルの改行の種類です。変えて保存すると、ファイル全体の改行が切り替わります。\n'+EOL));
   g('lEo').appendChild(helpBtn('新しく作るファイルの改行の種類です。開いたファイルは、もとの改行のまま保存されます。\n'+EOL));
   g('lAu').appendChild(helpBtn('一時ファイルはこの端末のブラウザ内に保存され、手動で保存すると削除されます。ブラウザのデータを消すと一時ファイルも削除されます。'));
   modal('設定',d,[],false,'設定はブラウザごとに保存されます。');
