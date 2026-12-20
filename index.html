@@ -215,7 +215,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-18.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-20.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -751,7 +751,7 @@ async function _save(t=cur,as=false){
   if(!await checkEnc(t))return false;
   const data=encodeOut(t);
   if(FSA){
-    if(t.handle&&!as){try{await writeH(t.handle,data);return done(t)}catch(e){console.warn(e)}}
+    if(t.handle&&!as&&t.handle.name===t.name){try{await writeH(t.handle,data);return done(t)}catch(e){console.warn(e)}}
     try{
       const h=await showSaveFilePicker({suggestedName:withExt(t.name),types:saveTypes(withExt(t.name))});
       await writeH(h,data);t.handle=h;t.name=h.name;IDB.put(t.id,h);return done(t);
