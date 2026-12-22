@@ -93,6 +93,9 @@ footer::-webkit-scrollbar{display:none}
 .mbox h2,.set label>span,.set .fld>span{position:relative}
 .set .fld{margin:0 0 12px}
 .set .kbtn{width:100%;margin:0 0 12px}
+.set .mvrow{display:flex;gap:8px}.set .mvrow .kbtn{flex:1}
+.mvta{width:100%;box-sizing:border-box;min-height:180px;font:12px/1.5 ui-monospace,Consolas,monospace;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);resize:vertical}
+#gut i.hm{position:absolute;right:2px;width:3px;border-radius:1px;background:var(--ac)}
 .kgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 32px}
 @media (min-width:720px){.kgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kgrid .kall{grid-column:1/-1}}
 .kgrid .sh{margin:16px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--bd);font-size:12px;font-weight:600;color:var(--ac)}
@@ -157,7 +160,6 @@ body.drag main::after{content:"ここにドロップして開く";position:absol
 #hl{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
 .hlr{position:absolute;border-radius:2px;background:color-mix(in srgb,var(--ac) 24%,transparent)}
 .hlr.cur{background:color-mix(in srgb,var(--ac) 36%,transparent);outline:1px solid var(--ac)}
-#gut div.hit::after{content:"";position:absolute;right:2px;top:28%;bottom:28%;width:3px;border-radius:1px;background:var(--ac)}
 #fbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 8px;background:var(--bar);border-bottom:1px solid var(--bd)}
 #fbar[hidden]{display:none}
 #fbar .fr{display:flex;gap:4px;align-items:center}
@@ -215,13 +217,13 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-20.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-22.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}
 };
-const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'soft',btn:'auto',dateFmt:'ymd',zoomKeep:false,zoom:100};
+const DEF={font:'sans',customFont:'',size:16,lh:1.6,wrap:true,undo:50,autoMin:10,count:'all',eol:'lf',tabKey:true,theme:'auto',gutter:true,view:false,accent:'soft',btn:'auto',dateFmt:'ymd',zoomKeep:false,zoom:100,scrollPast:true};
 const S=Object.assign({},DEF,LS.get(P+'settings',{}));delete S.auto;if(S.accent!=='purple')S.accent='soft';if(![0,1,5,10,30].includes(S.autoMin))S.autoMin=S.autoMin<5?5:10;
 let inFrame=false;try{inFrame=window.self!==window.top}catch(e){inFrame=true}
 const FSA=!inFrame&&'showSaveFilePicker' in window;
@@ -822,6 +824,57 @@ function apply(){
   tabs.forEach(t=>trimH(t.hist));
   if(cur){updUR();status();measure()}
 }
+/* ---- 設定の書き出し・読み込み（開いているタブやファイルは含めない） ---- */
+const NO_MOVE=['view','zoom'];
+function settingsText(){
+  const o={};for(const k in S)if(!NO_MOVE.includes(k))o[k]=S[k];
+  return JSON.stringify({app:'komachi-editor',type:'settings',version:APP_VERSION,settings:o},null,2);
+}
+async function exportSettings(){
+  const txt=settingsText();
+  const ta=document.createElement('textarea');ta.className='mvta';ta.readOnly=true;ta.value=txt;ta.spellcheck=false;
+  const r=await modal('設定を書き出す',ta,[{l:'閉じる'},{l:'ファイルに保存'},{l:'コピー',c:'pri'}]);
+  if(r===2){
+    try{await navigator.clipboard.writeText(txt);toast('コピーしました')}
+    catch(e){toast('コピーできませんでした','err')}
+  }else if(r===1){
+    const n=new Date(),z=v=>String(v).padStart(2,'0');
+    const name=`komachi-editor_settings_${n.getFullYear()}${z(n.getMonth()+1)}${z(n.getDate())}${z(n.getHours())}${z(n.getMinutes())}${z(n.getSeconds())}.txt`;
+    const data=new TextEncoder().encode(txt);
+    if(FSA){
+      try{const h=await showSaveFilePicker({suggestedName:name,types:saveTypes(name)});await writeH(h,data);toast('保存しました');return}
+      catch(e){if(e.name==='AbortError')return;console.warn(e)}
+    }
+    const file=new File([data],name,{type:'text/plain'});
+    let canS=false;try{canS=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+    if(canS){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+    download(file);toast('ダウンロードしました');
+  }
+}
+async function importSettings(){
+  const d=document.createElement('div');
+  const ta=document.createElement('textarea');ta.className='mvta';ta.spellcheck=false;ta.placeholder='書き出した設定をここに貼り付けてください';
+  const fi=document.createElement('input');fi.type='file';fi.accept='.txt,.json,text/plain';fi.hidden=true;
+  const fb=document.createElement('button');fb.type='button';fb.className='sb';fb.style.cssText='width:100%;margin-top:8px';fb.textContent='ファイルから読み込む';
+  fb.onclick=()=>fi.click();
+  fi.onchange=async()=>{const f=fi.files[0];if(f){ta.value=await f.text();fi.value=''}};
+  d.append(ta,fb,fi);
+  setTimeout(()=>ta.focus(),50);
+  const r=await modal('設定を読み込む',d,[{l:'キャンセル'},{l:'読み込む',c:'pri'}]);
+  if(r!==1)return;
+  let o=null;
+  try{const j=JSON.parse(ta.value);if(j&&j.app==='komachi-editor'&&j.type==='settings'&&j.settings&&typeof j.settings==='object')o=j.settings}catch(e){}
+  if(!o){toast('設定として読み込めませんでした','err');return}
+  let n=0;
+  for(const k in o){
+    if(NO_MOVE.includes(k))continue;
+    if(k==='keys'){if(o.keys&&typeof o.keys==='object'&&!Array.isArray(o.keys)){S.keys=o.keys;n++}continue}
+    if(k in DEF&&typeof o[k]===typeof DEF[k]){S[k]=o[k];n++}
+  }
+  if(!n){toast('設定として読み込めませんでした','err');return}
+  if(S.accent!=='purple')S.accent='soft';
+  LS.set(P+'settings',S);buildKeyMap();apply();toast('設定を読み込みました');
+}
 function settings(){
   const d=document.createElement('div');d.className='set';
   const opt=(v,o)=>o.map(([k,l])=>`<option value="${k}"${String(v)===String(k)?' selected':''}>${l}</option>`).join('');
@@ -838,6 +891,7 @@ function settings(){
 <label><span>行間：<b id="vLh"></b></span><input type="range" id="sLh" min="1" max="2.6" step="0.1" value="${S.lh}"></label>
 <label class="ck"><input type="checkbox" id="sWr"${S.wrap?' checked':''}>画面の端で折り返す</label>
 <label class="ck"><input type="checkbox" id="sGu"${S.gutter?' checked':''}>行番号を左に表示</label>
+<label class="ck"><input type="checkbox" id="sSp"${S.scrollPast?' checked':''}>最後の行より下までスクロールする</label>
 <h3 class="sh">入力</h3>
 <label><span>元に戻せる回数：<b id="vUn"></b></span><input type="range" id="sUn" min="20" max="100" step="10" value="${S.undo}"></label>
 <label class="ck"><input type="checkbox" id="sTk"${S.tabKey?' checked':''}>Tabキーでタブ文字を入力</label>
@@ -845,17 +899,21 @@ function settings(){
 <button type="button" id="bKeys" class="sb kbtn">ショートカットキーの設定</button>
 <h3 class="sh">保存</h3>
 <div class="fld"><span id="lAu">一時ファイルの自動保存</span><select id="sAu">${opt(S.autoMin,[[0,'無効'],[1,'1分ごと'],[5,'5分ごと'],[10,'10分ごと'],[30,'30分ごと']])}</select></div>
-<div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>`;
+<div class="fld"><span id="lEo">新規ファイルの改行コード</span><select id="sEo">${opt(S.eol,[['lf','LF'],['crlf','CRLF']])}</select></div>
+<h3 class="sh">設定の移行</h3>
+<div class="mvrow"><button type="button" id="bExp" class="sb kbtn">書き出す</button><button type="button" id="bImp" class="sb kbtn">読み込む</button></div>`;
   const g=id=>d.querySelector('#'+id);
   g('sFc').value=S.customFont||'';
   const vals=()=>{g('vSz').textContent=g('sSz').value+'px';g('vLh').textContent=(+g('sLh').value).toFixed(1);g('vUn').textContent=g('sUn').value+'回';g('lFc').style.display=g('sF').value==='custom'?'':'none'};
   const read=()=>{
     S.font=g('sF').value;S.customFont=g('sFc').value;S.size=+g('sSz').value;S.lh=+g('sLh').value;
     S.wrap=g('sWr').checked;S.undo=+g('sUn').value;S.autoMin=+g('sAu').value;
-    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;S.zoomKeep=g('sZk').checked;S.zoom=zoom;
+    S.eol=g('sEo').value;S.tabKey=g('sTk').checked;S.gutter=g('sGu').checked;S.theme=g('sTh').value;S.accent=g('sAc').value;S.btn=g('sBt').value;S.dateFmt=g('sDf').value;S.zoomKeep=g('sZk').checked;S.scrollPast=g('sSp').checked;S.zoom=zoom;
     vals();LS.set(P+'settings',S);apply();
   };
   g('bKeys').onclick=()=>{if(mClose)mClose(-1);openKeys()};
+  g('bExp').onclick=()=>{if(mClose)mClose(-1);exportSettings()};
+  g('bImp').onclick=()=>{if(mClose)mClose(-1);importSettings()};
   d.addEventListener('input',e=>{if(e.target.id!=='sFl')read()});d.addEventListener('change',e=>{if(e.target.id!=='sFl')read()});
   const fl=g('sFl');
   const fillFonts=()=>{fl.length=1;for(const n of fontFamilies){const o=document.createElement('option');o.value=n;o.textContent=n;fl.appendChild(o)}};
@@ -887,7 +945,7 @@ function setView(on,quiet){
    入力欄は中身の高さまで伸ばし、外側の #scr だけをスクロールさせる。
    行番号も同じ箱の中にあるので、スクロールが完全に一緒に動く。 */
 const gut=$('gut'),mir=$('mir'),scr=$('scr');
-let tops=null,lhPx=20,padT=12,nLines=1,curLine=0,selA=-1,selB=-1,gq=0,mt=0,rFrom=-1,rTo=-1;
+let lastBot=0,hitRows=new Map(),tops=null,lhPx=20,padT=12,nLines=1,curLine=0,selA=-1,selB=-1,gq=0,mt=0,rFrom=-1,rTo=-1;
 let gutKey='';
 function setGutWidth(d){
   const k=d+'|'+gut.style.fontSize+'|'+S.gutter;if(k===gutKey)return;gutKey=k;
@@ -913,14 +971,15 @@ function measure(){
     ed.style.width='';mir.style.width=ed.getBoundingClientRect().width+'px';mir.appendChild(f);
     const ch=mir.children;tops=new Array(ch.length);
     for(let i=0;i<ch.length;i++)tops[i]=ch[i].offsetTop;
-    H=mir.offsetHeight;
+    H=mir.offsetHeight;lastBot=H-padB;
   }else{
     tops=null;mir.appendChild(f);
     ed.style.width=Math.max(avail,mir.offsetWidth+4)+'px';
-    H=padT+padB+nLines*lhPx;
+    H=padT+padB+nLines*lhPx;lastBot=padT+nLines*lhPx;
   }
-  mir.textContent='';
-  ed.style.height=Math.max(H+2,scr.clientHeight)+'px';
+  mir.textContent='';hitRows=new Map();
+  const lastTop=tops?tops[tops.length-1]:padT+(nLines-1)*lhPx;
+  ed.style.height=Math.max(H+2,scr.clientHeight,S.scrollPast?lastTop+scr.clientHeight:0)+'px';
   grow();
   renderGut(true);
 }
@@ -992,6 +1051,27 @@ function schedMeasure(){
   clearTimeout(mt);mt=setTimeout(measure,80);
 }
 function schedGut(){if(!gq)gq=requestAnimationFrame(()=>{gq=0;renderGut()})}
+/* 折り返した行のうち、検索に一致した文字がある段（0始まり）を返す */
+function hitRowsOf(L){
+  if(hitRows.has(L))return hitRows.get(L);
+  const v=ed.value,ls=lineStarts[L],le=(lineStarts[L+1]??v.length+1)-1;
+  let lo=0,hi=fMatches.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(fMatches[m][1]<=ls)lo=m+1;else hi=m}
+  mir.textContent='';mir.classList.toggle('pre',!S.wrap);
+  if(S.wrap)mir.style.width=ed.getBoundingClientRect().width+'px';
+  const d=document.createElement('div'),sps=[];let p=ls;
+  for(let i=lo;i<fMatches.length&&fMatches[i][0]<le;i++){
+    const [a,b]=fMatches[i];if(a<p)continue;const e=Math.min(b,le);
+    const sp=document.createElement('span');sp.textContent=v.slice(a,e)||' ';
+    d.append(document.createTextNode(v.slice(p,a)),sp);sps.push(sp);p=e;
+  }
+  d.append(document.createTextNode(v.slice(p,le)||'​'));mir.appendChild(d);
+  const dt=d.getBoundingClientRect().top,set=new Set();
+  for(const sp of sps)for(const r of sp.getClientRects())if(r.width>0)set.add(Math.max(0,Math.floor((r.top-dt+1)/lhPx)));
+  mir.textContent='';
+  const rows=[...set].sort((x,y)=>x-y);if(!rows.length)rows.push(0);
+  hitRows.set(L,rows);return rows;
+}
 function renderGut(force){
   if(!S.gutter)return;
   const st=scr.scrollTop,h=scr.clientHeight;
@@ -1001,7 +1081,16 @@ function renderGut(force){
   let lo=0,hi=n-1;
   while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=a)lo=m;else hi=m-1}
   let html='';
-  for(let i=lo;i<n&&top(i)<z;i++)html+=`<div class="${i===curLine?'cur':i>=selA&&i<=selB?'sel':''}${hitLines.has(i)?' hit':''}" style="top:${top(i)}px;line-height:${lhPx}px">${i+1}</div>`;
+  for(let i=lo;i<n&&top(i)<z;i++){
+    const t=top(i),hh=Math.max(lhPx,(tops&&i+1<n?top(i+1):tops?lastBot:t+lhPx)-t);
+    let marks='';
+    if(hitLines.has(i)){
+      const rows=hh>lhPx*1.5?hitRowsOf(i):[0];
+      for(let k=0;k<rows.length;){let e=k;while(e+1<rows.length&&rows[e+1]===rows[e]+1)e++;
+        marks+=`<i class="hm" style="top:${rows[k]*lhPx+lhPx*.28}px;height:${(rows[e]-rows[k])*lhPx+lhPx*.44}px"></i>`;k=e+1}
+    }
+    html+=`<div class="${i===curLine?'cur':i>=selA&&i<=selB?'sel':''}" style="top:${t}px;height:${hh}px;line-height:${lhPx}px">${i+1}${marks}</div>`;
+  }
   gut.innerHTML=html;
 }
 function scrollToCaret(){
@@ -1024,7 +1113,7 @@ function findRegex(){
 }
 function runFind(){
   clearTimeout(fT);
-  const re=findRegex();fMatches=[];hitLines=new Set();
+  const re=findRegex();fMatches=[];hitLines=new Set();hitRows=new Map();
   fQ.classList.toggle('bad',re===false);fN.classList.toggle('bad',re===false);
   if(re){
     const v=ed.value;let m,guard=0;re.lastIndex=0;
