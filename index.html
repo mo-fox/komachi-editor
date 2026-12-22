@@ -219,7 +219,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-22.3'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-22.4'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -793,6 +793,7 @@ async function _exportFile(t,data){
 /* ---- メニュー・設定 ---- */
 /* 更新履歴（新しい順）。更新するたびに先頭へ追加する */
 const HISTORY=[
+['2026-12-22.4',['複数行を選択したとき、行番号の欄の色が少し重なって線のように見える問題を修正']],
 ['2026-12-22.3',['更新履歴に、公開した日（2026-12-11）からの分を追加']],
 ['2026-12-22.2',['更新履歴を見られるようにした（⋯メニューのいちばん下から）']],
 ['2026-12-22.1',['設定の書き出し・読み込み（設定画面の「設定の移行」）','最後の行が画面のいちばん上に来るまでスクロールできるようにした（設定でオン・オフ）','折り返した行は、行番号の欄を折り返した高さまで塗るようにした','検索の印を折り返した段ごとに付け、同じ行で続く段は1本につなげるようにした']],
@@ -1012,9 +1013,9 @@ function measure(){
   let H;
   if(S.wrap){
     ed.style.width='';mir.style.width=ed.getBoundingClientRect().width+'px';mir.appendChild(f);
-    const ch=mir.children;tops=new Array(ch.length);
-    for(let i=0;i<ch.length;i++)tops[i]=ch[i].offsetTop;
-    H=mir.offsetHeight;lastBot=H-padB;
+    const ch=mir.children,mr=mir.getBoundingClientRect();tops=new Array(ch.length);
+    for(let i=0;i<ch.length;i++)tops[i]=ch[i].getBoundingClientRect().top-mr.top;
+    H=mr.height;lastBot=H-padB;
   }else{
     tops=null;mir.appendChild(f);
     ed.style.width=Math.max(avail,mir.offsetWidth+4)+'px';
@@ -1125,7 +1126,7 @@ function renderGut(force){
   while(lo<hi){const m=(lo+hi+1)>>1;if(top(m)<=a)lo=m;else hi=m-1}
   let html='';
   for(let i=lo;i<n&&top(i)<z;i++){
-    const t=top(i),hh=Math.max(lhPx,(tops&&i+1<n?top(i+1):tops?lastBot:t+lhPx)-t);
+    const t=top(i),hh=(tops&&i+1<n?top(i+1):tops?lastBot:t+lhPx)-t;
     let marks='';
     if(hitLines.has(i)){
       const rows=hh>lhPx*1.5?hitRowsOf(i):[0];
