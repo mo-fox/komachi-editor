@@ -129,7 +129,9 @@ footer::-webkit-scrollbar{display:none}
 .mbox p{margin:0 0 10px;line-height:1.6}
 #mF{flex:none;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 18px 16px}
 #mF:empty{display:none}
-#mF .ver{margin-top:6px;text-align:center;font-size:12px;color:var(--mut)}
+#mF .ver{margin-top:6px;text-align:center;font-size:12px;color:var(--mut);background:none;border:0;min-height:0;padding:4px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hist h4{margin:14px 0 4px;font-size:14px;color:var(--ac)}.hist h4:first-child{margin-top:0}
+.hist ul{margin:0;padding-left:1.3em;font-size:14px;line-height:1.6}.hist .hnote{margin:14px 0 0;font-size:12px;color:var(--mut)}
 #mF.col{flex-direction:column;align-items:stretch}
 #mF button{min-height:40px;padding:0 16px;border:1px solid var(--bd);background:var(--bar);border-radius:6px;cursor:pointer}
 #mF button.pri{background:var(--ac);border-color:var(--ac);color:var(--acfg)}
@@ -217,7 +219,7 @@ body.compact #fbar input{padding:3px 8px;font-size:14px}
 const $=id=>document.getElementById(id);
 const ed=$('ed');
 const P='kte_';
-const APP_VERSION='2026-12-22.1'; /* 更新するときは sw.js の VERSION と同じ番号にする */
+const APP_VERSION='2026-12-22.2'; /* 更新するときは sw.js の VERSION と同じ番号にする */
 const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
@@ -789,6 +791,32 @@ async function _exportFile(t,data){
 }
 
 /* ---- メニュー・設定 ---- */
+/* 更新履歴（新しい順）。更新するたびに先頭へ追加する */
+const HISTORY=[
+['2026-12-22.2',['更新履歴を見られるようにした（⋯メニューのいちばん下から）']],
+['2026-12-22.1',['設定の書き出し・読み込み（設定画面の「設定の移行」）','最後の行が画面のいちばん上に来るまでスクロールできるようにした（設定でオン・オフ）','折り返した行は、行番号の欄を折り返した高さまで塗るようにした','検索の印を折り返した段ごとに付け、同じ行で続く段は1本につなげるようにした']],
+['2026-12-20.1',['保存済みのタブの名前を変えたあとの上書き保存は、新しい名前で保存画面を出すようにした（元のファイルは残る）']],
+['2026-12-18.2',['設定画面から「文字数の数え方」を削除（ステータスバーで変更）','ステータスバーのメニューの見出しを「文字数カウント方式」「保存時の文字コード」「保存時の改行コード」に変更','「開き直す」を「再読込」に変更']],
+['2026-12-18.1',['アプリ版のタイトルバーにファイル名が出るように修正','ステータスバーの文字数を押すと、数え方のメニューが開くようにした','設定画面から「このファイルの改行コード」を削除（ステータスバーで変更）']],
+['2026-12-17.2',['スマホのタブバーのスクロールバーを、触れない細い線に変更（入力画面の高さが変わらないように）']],
+['2026-12-17.1',['開いたファイルの文字コード（UTF-8・UTF-8 BOM・Shift_JIS）を保ったまま保存するようにした','ステータスバーから保存時の文字コード・改行コードを変更できるようにした','文字コードを指定して開き直せるようにした','保存できない文字があるときに知らせるようにした']],
+['2026-12-16.3',['タブの幅を広げ、長い名前は全体をポップアップで表示','警告の文言をまとめた','タイトルバーにファイル名を出す仕組みを追加（このときは表示されず、2026-12-18.1で修正）']],
+['2026-12-16.2',['ショートカットキーを自由に変更できるようにした','タブバーのスクロールバーが出ても入力画面の位置がずれないようにした','マウスホイールでタブバーを横にスクロールできるようにした']],
+['2026-12-16.1',['タブをドラッグで並べ替え（スマホは長押し）','Ctrl+PageUp／PageDown、Ctrl+Tabでタブを切り替え','タブをマウスの中ボタンで閉じる']],
+['2026-12-15.12',['検索で一致した文字すべてに色を付け、行番号の欄に印を付けるようにした']],
+['2026-12-15.11',['検索の件数を「3/12 件」の形で表示し、一致がないときは「結果なし」と表示']]
+];
+function showHistory(){
+  const d=document.createElement('div');d.className='hist';
+  for(const [v,items] of HISTORY){
+    const h=document.createElement('h4');h.textContent=v;d.appendChild(h);
+    const ul=document.createElement('ul');
+    for(const t of items){const li=document.createElement('li');li.textContent=t;ul.appendChild(li)}
+    d.appendChild(ul);
+  }
+  const p=document.createElement('p');p.className='hnote';p.textContent='2026-12-15.11より前の履歴は記録していません。';d.appendChild(p);
+  modal('更新履歴',d,[]);
+}
 async function menu(){
   const items=[
     ['別名で保存',()=>save(cur,true)],
@@ -800,7 +828,7 @@ async function menu(){
     ['すべての一時ファイルを今すぐ保存',()=>{tabs.forEach(markPend);flushTemp();toast('一時保存しました')}]
   ];
   const pr=modal('メニュー',null,items.map(i=>({l:i[0]})),true);
-  const v=document.createElement('div');v.className='ver';v.textContent='こまちエディタ '+APP_VERSION;$('mF').appendChild(v);
+  const v=document.createElement('button');v.type='button';v.className='ver';v.textContent='こまちエディタ '+APP_VERSION+' ・ 更新履歴';v.onclick=()=>{if(mClose)mClose(-1);showHistory()};$('mF').appendChild(v);
   const r=await pr;
   if(r>=0&&r<items.length)items[r][1]();
 }
